@@ -83,62 +83,63 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <OfflineNotice />
-        <NotificationCenter />
-        <LocationConsent user={user} />
-        <Routes>
-          {/* Public Routes */}
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/register/google" element={<GoogleRegisterPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
+        <LocationConsent user={user}>
+          <OfflineNotice />
+          <NotificationCenter />
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/register/google" element={<GoogleRegisterPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
 
-          {/* Protected Routes */}
-          <Route
-            path="/home"
-            element={
-              <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
-                <HomePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/chat/:chatId"
-            element={
-              <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
-                <ChatPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
-                <SettingsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/user/:userId"
-            element={
-              <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
-                <UserProfilePage />
-              </ProtectedRoute>
-            }
-          />
+            {/* Protected Routes */}
+            <Route
+              path="/home"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
+                  <HomePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/chat/:chatId"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
+                  <ChatPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
+                  <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/user/:userId"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} authReady={authReady}>
+                  <UserProfilePage />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* 404 Route */}
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+            {/* 404 Route */}
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </LocationConsent>
       </BrowserRouter>
     </QueryClientProvider>
   );

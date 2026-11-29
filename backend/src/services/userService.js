@@ -53,6 +53,10 @@ export class UserService {
     return user;
   }
 
+  static async hasRecentLocation(userId) {
+    return UserRepository.hasRecentLocation(userId);
+  }
+
   static async updateOnlineStatus(userId, isOnline, socketId = null) {
     return await UserRepository.updateOnlineStatus(userId, isOnline, socketId);
   }

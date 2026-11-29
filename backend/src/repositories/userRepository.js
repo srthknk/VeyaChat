@@ -1,4 +1,5 @@
 import User from '../models/User.js';
+import { hasRecentLocation } from '../utils/locationAccess.js';
 
 export class UserRepository {
   static async findById(userId) {
@@ -33,6 +34,11 @@ export class UserRepository {
 
   static async updateLocation(userId, location) {
     return await User.findByIdAndUpdate(userId, { location }, { new: true });
+  }
+
+  static async hasRecentLocation(userId) {
+    const user = await User.findById(userId).select('location').lean();
+    return hasRecentLocation(user?.location);
   }
 
   static async search(query) {

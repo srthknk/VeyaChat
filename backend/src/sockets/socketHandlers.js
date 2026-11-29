@@ -109,6 +109,11 @@ export const setupSocketHandlers = (io, socket) => {
     const { chatId, receiverId, content, messageType } = data;
 
     try {
+      if (!(await UserService.hasRecentLocation(userId))) {
+        socket.emit('error', { message: 'Recent location access is required to use chat.' });
+        return;
+      }
+
       // Clear draft when message is sent
       const receiverRoom = `user:${receiverId}`;
       const draftReceiver = await getDraftPreviewReceiver(receiverId);
