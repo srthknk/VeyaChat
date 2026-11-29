@@ -1,4 +1,5 @@
 import { SOCKET_EVENTS } from '../config/constants.js';
+import ChatService from '../services/chatService.js';
 import UserService from '../services/userService.js';
 import MessageService from '../services/messageService.js';
 
@@ -154,9 +155,27 @@ export const setupSocketHandlers = (io, socket) => {
       
       const receiverRoom = `user:${receiverId}`;
       io.to(receiverRoom).emit(SOCKET_EVENTS.MESSAGE_SEEN, { messageId, chatId });
-      io.to(receiverRoom).emit(SOCKET_EVENTS.CHAT_SEEN, { chatId });
+      io.to(receiverRoom).emit(SOCKET_EVENTS.CHAT_SEEN, { chatId, readerId: userId });
     } catch (error) {
       console.error('Seen error:', error);
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.CHAT_MARK_SEEN, async ({ chatId }) => {
+    try {
+      const chat = await ChatService.getChatById(chatId);
+      const isParticipant = chat.participants.some(
+        (participant) => String(participant._id) === String(userId)
+      );
+      if (!isParticipant) return;
+
+      await MessageService.markChatSeen(chatId, userId);
+      const payload = { chatId, readerId: String(userId) };
+      chat.participants.forEach((participant) => {
+        io.to(`user:${participant._id}`).emit(SOCKET_EVENTS.CHAT_SEEN, payload);
+      });
+    } catch (error) {
+      console.error('Chat seen error:', error);
     }
   });
 

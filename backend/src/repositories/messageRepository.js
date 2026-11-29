@@ -60,7 +60,7 @@ export class MessageRepository {
 
   static async markChatMessagesSeen(chatId, receiverId) {
     return await Message.updateMany(
-      { chatId, receiverId, seen: false },
+      { chatId, receiverId, seen: { $ne: true } },
       { seen: true },
       { new: true }
     );
@@ -82,16 +82,15 @@ export class MessageRepository {
   }
 
   static async markChatLastMessageSeen(chatId, receiverId) {
-    return await Chat.updateOne(
-      {
-        _id: chatId,
-        lastMessageSenderId: { $ne: receiverId },
-      },
-      {
-        lastMessageSeen: true,
-        [`unreadCounts.${receiverId}`]: 0,
-      }
+    const chatFilter = { _id: chatId, participants: receiverId };
+    const unreadResult = await Chat.updateOne(chatFilter, {
+      $set: { [`unreadCounts.${receiverId}`]: 0 },
+    });
+    await Chat.updateOne(
+      { ...chatFilter, lastMessageSenderId: { $nin: [null, receiverId] } },
+      { $set: { lastMessageSeen: true } }
     );
+    return unreadResult;
   }
 
   static async deleteByChatId(chatId) {

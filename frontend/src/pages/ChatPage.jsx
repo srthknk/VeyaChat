@@ -67,15 +67,22 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (chatId && currentUser) {
+      useChatStore.getState().setCurrentChat(chatId);
       loadChat();
       loadMessages();
     }
+
+    return () => useChatStore.getState().setCurrentChat(null);
   }, [chatId, currentUser]);
 
   const loadChat = async () => {
     try {
       const response = await chatService.getChatById(chatId);
       const loadedChat = response.data.data.chat;
+      loadedChat.unreadCounts = {
+        ...(loadedChat.unreadCounts || {}),
+        [currentUser._id]: 0,
+      };
       setChat(loadedChat);
       upsertChat(loadedChat);
     } catch (error) {
@@ -95,7 +102,7 @@ export default function ChatPage() {
         return unique;
       }, []).sort((first, second) => new Date(first.createdAt) - new Date(second.createdAt));
       useChatStore.setState({ messages: mergedMessages });
-      markMessagesSeen(msgs);
+      markMessagesSeen();
     } catch (error) {
       console.error('Failed to load messages:', error);
     } finally {
@@ -103,22 +110,11 @@ export default function ChatPage() {
     }
   };
 
-  const markMessagesSeen = (messages) => {
-    const socket = getSocket();
-    if (!socket || !currentUser) return;
-
+  const markMessagesSeen = () => {
+    chatService.markSeen(chatId).catch((error) => {
+      console.error('Failed to mark chat as read:', error);
+    });
     const currentUserId = String(currentUser._id);
-    messages
-      .filter((message) => String(message.receiverId?._id || message.receiverId) === currentUserId && !message.seen)
-      .forEach((message) => {
-        const senderId = message.senderId?._id || message.senderId;
-        socket.emit('messageSeen', {
-          messageId: message._id,
-          receiverId: senderId,
-          chatId,
-        });
-      });
-
     useChatStore.setState((state) => ({
       messages: state.messages.map((message) => (
         String(message.chatId?._id || message.chatId) === String(chatId) &&
@@ -127,10 +123,10 @@ export default function ChatPage() {
           : message
       )),
     }));
+    const currentChat = useChatStore.getState().chats.find((item) => String(item._id) === String(chatId));
     useChatStore.getState().updateChat(chatId, {
-      lastMessageSeen: true,
       unreadCounts: {
-        ...(useChatStore.getState().chats.find((item) => item._id === chatId)?.unreadCounts || {}),
+        ...(currentChat?.unreadCounts || {}),
         [currentUserId]: 0,
       },
     });
@@ -191,8 +187,22 @@ export default function ChatPage() {
     useChatStore.setState((state) => ({
       messages: state.messages.filter((message) => String(message.chatId?._id || message.chatId) !== String(chatId)),
     }));
+    useChatStore.getState().updateChat(chatId, {
+      lastMessage: null,
+      lastMessageTime: null,
+      lastMessageSenderId: null,
+      lastMessageSeen: false,
+      unreadCounts: {},
+    });
     setChatMenuOpen(false);
-    setChat((current) => ({ ...current, lastMessage: null, lastMessageTime: null }));
+    setChat((current) => ({
+      ...current,
+      lastMessage: null,
+      lastMessageTime: null,
+      lastMessageSenderId: null,
+      lastMessageSeen: false,
+      unreadCounts: {},
+    }));
   };
 
   const handleDeleteChat = async () => {

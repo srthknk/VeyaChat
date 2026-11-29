@@ -9,7 +9,7 @@ export default function ChatItem({ chat, isActive, onClick }) {
   const otherUser = chat.participants.find((p) => p._id !== currentUser?._id);
   const displayName = [otherUser?.firstName, otherUser?.lastName].filter(Boolean).join(' ') || `@${otherUser?.username || 'Unknown user'}`;
   const isLastMessageOwn = String(chat.lastMessageSenderId) === String(currentUser?._id);
-  const unreadCount = Number(chat.unreadCounts?.[currentUser?._id] || 0);
+  const unreadCount = chat.lastMessage ? Number(chat.unreadCounts?.[currentUser?._id] || 0) : 0;
   const preview = chat.lastMessageType === 'image' ? '📸 Photo' : chat.lastMessageType === 'video' ? '🎥 Video' : ['file', 'audio'].includes(chat.lastMessageType) ? '📄 Doc' : chat.lastMessage;
 
   const handleClick = () => {
@@ -37,7 +37,7 @@ export default function ChatItem({ chat, isActive, onClick }) {
           )}
         </div>
         <div className="flex min-w-7 flex-col items-end gap-2">
-          {!isLastMessageOwn && unreadCount > 0 && (
+          {unreadCount > 0 && (
             <div className="flex h-6 min-w-6 items-center justify-center rounded-full bg-secondary px-1.5 text-xs font-bold text-white" title={`${unreadCount} unread message${unreadCount === 1 ? '' : 's'}`}>
               {unreadCount > 99 ? '99+' : unreadCount}
             </div>

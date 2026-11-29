@@ -55,6 +55,7 @@ export const SOCKET_EVENTS = {
   MESSAGE_DELIVERED: 'messageDelivered',
   MESSAGE_SEEN: 'messageSeen',
   CHAT_SEEN: 'chatSeen',
+  CHAT_MARK_SEEN: 'chatMarkSeen',
   CHAT_CLEARED: 'chatCleared',
   CHAT_DELETED: 'chatDeleted',
   MESSAGE_DELETE: 'messageDelete',

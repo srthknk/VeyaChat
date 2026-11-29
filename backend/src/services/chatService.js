@@ -42,6 +42,7 @@ export class ChatService {
       lastMessageTime: null,
       lastMessageSenderId: null,
       lastMessageSeen: false,
+      unreadCounts: {},
     });
   }
 

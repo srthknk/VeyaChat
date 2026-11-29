@@ -1,5 +1,7 @@
 import ChatService from '../services/chatService.js';
+import MessageService from '../services/messageService.js';
 import { io } from '../server.js';
+import { SOCKET_EVENTS } from '../config/constants.js';
 
 export const getChats = async (req, res, next) => {
   try {
@@ -43,6 +45,28 @@ export const getChatById = async (req, res, next) => {
       success: true,
       data: { chat },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const markChatSeen = async (req, res, next) => {
+  try {
+    const chat = await ChatService.getChatById(req.params.chatId);
+    const isParticipant = chat.participants.some(
+      (participant) => String(participant._id) === String(req.userId)
+    );
+    if (!isParticipant) {
+      return res.status(403).json({ success: false, message: 'You are not a participant in this chat' });
+    }
+
+    await MessageService.markChatSeen(chat._id, req.userId);
+    const payload = { chatId: String(chat._id), readerId: String(req.userId) };
+    chat.participants.forEach((participant) => {
+      io.to(`user:${participant._id}`).emit(SOCKET_EVENTS.CHAT_SEEN, payload);
+    });
+
+    res.status(200).json({ success: true, message: 'Chat marked as read' });
   } catch (error) {
     next(error);
   }
