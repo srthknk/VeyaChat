@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 export default function UserCard({ user, onSelect }) {
   return (
     <div
@@ -21,7 +19,6 @@ export default function UserCard({ user, onSelect }) {
           )}
           <div>
             <h3 className="font-semibold">{user.username}</h3>
-            <p className="text-sm text-textSecondary">{user.mobile}</p>
           </div>
         </div>
         <div

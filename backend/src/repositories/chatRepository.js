@@ -10,7 +10,7 @@ const decryptChat = (chat) => {
 
 export class ChatRepository {
   static async findById(chatId) {
-    return decryptChat(await Chat.findById(chatId).populate('participants', 'username firstName lastName mobile bio profilePicture isOnline lastSeen'));
+    return decryptChat(await Chat.findById(chatId).populate('participants', 'username firstName lastName bio profilePicture isOnline lastSeen'));
   }
 
   static async findBetweenUsers(userId1, userId2) {
@@ -18,7 +18,7 @@ export class ChatRepository {
       participants: {
         $all: [userId1, userId2],
       },
-    }).populate('participants', 'username firstName lastName mobile bio profilePicture isOnline lastSeen'));
+    }).populate('participants', 'username firstName lastName bio profilePicture isOnline lastSeen'));
   }
 
   static async create(participants) {
@@ -28,7 +28,7 @@ export class ChatRepository {
 
   static async findUserChats(userId) {
     const chats = await Chat.find({ participants: userId })
-      .populate('participants', 'username firstName lastName mobile bio profilePicture isOnline lastSeen')
+      .populate('participants', 'username firstName lastName bio profilePicture isOnline lastSeen')
       .sort({ updatedAt: -1 });
     if (chats.length === 0) return [];
 
@@ -56,7 +56,7 @@ export class ChatRepository {
   }
 
   static async update(chatId, updateData) {
-    return decryptChat(await Chat.findByIdAndUpdate(chatId, updateData, { new: true }).populate('participants', 'username firstName lastName mobile bio profilePicture isOnline lastSeen'));
+    return decryptChat(await Chat.findByIdAndUpdate(chatId, updateData, { new: true }).populate('participants', 'username firstName lastName bio profilePicture isOnline lastSeen'));
   }
 
   static async delete(chatId) {

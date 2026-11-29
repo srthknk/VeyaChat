@@ -3,10 +3,12 @@ import { useNavigate, useParams } from 'react-router-dom';
 import Header from '../components/Header.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { userService } from '../services/index.js';
+import { useAuth } from '../hooks/useAuth.js';
 
 export default function UserProfilePage() {
   const { userId } = useParams();
   const navigate = useNavigate();
+  const { user: currentUser } = useAuth();
   const [user, setUser] = useState(null);
   const [error, setError] = useState('');
 
@@ -55,10 +57,12 @@ export default function UserProfilePage() {
                 <p className="text-xs font-semibold uppercase tracking-wide text-textSecondary">Username</p>
                 <p className="mt-2 break-all text-textPrimary">@{user.username}</p>
               </div>
-              <div className="profile-detail-card rounded-xl bg-[#f7f9fa] p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-textSecondary">Phone number</p>
-                <p className="mt-2 break-all text-textPrimary">{user.mobile || 'Not available'}</p>
-              </div>
+              {String(currentUser?._id) === String(user._id) && user.mobile && (
+                <div className="profile-detail-card rounded-xl bg-[#f7f9fa] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-textSecondary">Phone number</p>
+                  <p className="mt-2 break-all text-textPrimary">{user.mobile}</p>
+                </div>
+              )}
               <div className="profile-detail-card rounded-xl bg-[#f7f9fa] p-4 sm:col-span-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-textSecondary">About</p>
                 <p className="mt-2 break-words text-textPrimary">{user.bio || 'Available to chat'}</p>

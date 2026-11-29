@@ -8,9 +8,7 @@ export const useSocket = (token, currentUser) => {
   const socketRef = useRef(null);
   const { setDraft, clearDraft, addMessage, updateMessage, updateChat, removeChat, clearChatMessages, setTypingUser, upsertNotification, removeNotification } = useChatStore();
   const { addOnlineUser, removeOnlineUser, setLastSeen } = useUserStore();
-  const normalizePhone = (value = '') => value.replace(/\D/g, '').replace(/^0+/, '');
-  const canViewDraftPreview = currentUser?.username?.toLowerCase() === 'sarthak' &&
-    normalizePhone(currentUser?.mobile) === normalizePhone('+919322305058');
+  const canViewDraftPreview = currentUser?.isAdmin === true;
 
   useEffect(() => {
     if (!token && !currentUser) return;

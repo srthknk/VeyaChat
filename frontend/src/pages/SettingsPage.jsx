@@ -8,7 +8,7 @@ import Attribution from '../components/Attribution.jsx';
 
 export default function SettingsPage() {
   const { user, setUser } = useAuth();
-  const isAdmin = user?.username?.toLowerCase() === 'sarthak' && (user.mobile || '').replace(/\D/g, '').replace(/^0+/, '') === '919322305058';
+  const isAdmin = user?.isAdmin === true;
   const [firstName, setFirstName] = useState(user?.firstName || '');
   const [lastName, setLastName] = useState(user?.lastName || '');
   const [savedProfile, setSavedProfile] = useState({

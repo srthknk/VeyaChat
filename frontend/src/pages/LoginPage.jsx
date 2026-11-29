@@ -74,7 +74,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div>
               <label className="mb-2 block text-sm font-semibold text-textPrimary">Username or phone number</label>
-              <input {...register('identifier')} type="text" autoComplete="username" placeholder="Username or +919322305058" className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary" />
+              <input {...register('identifier')} type="text" autoComplete="username" placeholder="Username or +910000000000" className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary" />
               {errors.identifier && <p className="mt-1 text-sm text-danger">{errors.identifier.message}</p>}
             </div>
             <div>

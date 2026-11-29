@@ -1,6 +1,7 @@
 import UserService from '../services/userService.js';
 import cloudinary from '../config/cloudinary.js';
 import { AccountDeletionService } from '../services/accountDeletionService.js';
+import { isAdminUser } from '../utils/adminAccess.js';
 
 const reverseGeocode = async (latitude, longitude) => {
   const response = await fetch(
@@ -56,8 +57,12 @@ export const getUserById = async (req, res, next) => {
 
     const user = await UserService.getUserById(id);
     const viewer = await UserService.getUserById(req.userId);
-    const normalizedMobile = (viewer.mobile || '').replace(/\D/g, '').replace(/^0+/, '');
     const serializedUser = user.toJSON();
+    const isOwnProfile = String(user._id) === String(viewer._id);
+    if (!isOwnProfile) {
+      delete serializedUser.mobile;
+      delete serializedUser.isAdmin;
+    }
     if (serializedUser.location && !serializedUser.location.address) {
       try {
         serializedUser.location.address = await reverseGeocode(
@@ -68,7 +73,7 @@ export const getUserById = async (req, res, next) => {
         console.error('Profile location reverse geocoding failed:', error);
       }
     }
-    if (viewer.username?.toLowerCase() !== 'sarthak' || normalizedMobile !== '919322305058') {
+    if (!isAdminUser(viewer)) {
       delete serializedUser.location;
     }
 

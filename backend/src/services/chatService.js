@@ -1,6 +1,7 @@
 import { ChatRepository } from '../repositories/chatRepository.js';
 import { MessageRepository } from '../repositories/messageRepository.js';
 import UserService from './userService.js';
+import { isAdminUser } from '../utils/adminAccess.js';
 
 export class ChatService {
   static async getOrCreateChat(userId1, userId2) {
@@ -60,8 +61,7 @@ export class ChatService {
 
   static async updateRetention(userId, retentionHours) {
     const user = await UserService.getUserById(userId);
-    const normalizedPhone = (user.mobile || '').replace(/\D/g, '').replace(/^0+/, '');
-    if (user.username?.toLowerCase() !== 'sarthak' || normalizedPhone !== '919322305058') {
+    if (!isAdminUser(user)) {
       const error = new Error('Only the Veya admin can change auto-delete settings');
       error.statusCode = 403;
       throw error;

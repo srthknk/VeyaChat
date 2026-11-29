@@ -2,15 +2,11 @@ import { SOCKET_EVENTS } from '../config/constants.js';
 import ChatService from '../services/chatService.js';
 import UserService from '../services/userService.js';
 import MessageService from '../services/messageService.js';
+import { isAdminUser } from '../utils/adminAccess.js';
 
 export const setupSocketHandlers = (io, socket) => {
   const userId = socket.handshake.auth.userId;
   const userRoom = `user:${userId}`;
-  const normalizePhone = (value) => value.replace(/\D/g, '').replace(/^0+/, '');
-  const isDraftPreviewAdmin = (user) => (
-    user?.username?.toLowerCase() === 'sarthak' &&
-    normalizePhone(user.mobile) === normalizePhone('+919322305058')
-  );
 
   const getDraftPreviewReceiver = async (receiverId) => {
     const receiver = await UserService.getUserById(receiverId).catch(() => null);
@@ -44,7 +40,7 @@ export const setupSocketHandlers = (io, socket) => {
       io.to(receiverRoom).emit(SOCKET_EVENTS.DRAFT_START, {
         senderId: userId,
         chatId,
-        draftPreviewAllowed: isDraftPreviewAdmin(receiver),
+        draftPreviewAllowed: isAdminUser(receiver),
       });
     } catch (error) {
       console.error('Draft start error:', error);
@@ -60,7 +56,7 @@ export const setupSocketHandlers = (io, socket) => {
       if (!receiver) return;
 
       const receiverRoom = `user:${receiverId}`;
-      const draftPreviewAllowed = isDraftPreviewAdmin(receiver);
+      const draftPreviewAllowed = isAdminUser(receiver);
       io.to(receiverRoom).emit(SOCKET_EVENTS.DRAFT_UPDATE, {
         senderId: userId,
         chatId,
@@ -81,7 +77,7 @@ export const setupSocketHandlers = (io, socket) => {
       io.to(receiverRoom).emit(SOCKET_EVENTS.DRAFT_CLEAR, {
         senderId: userId,
         chatId,
-        draftPreviewAllowed: isDraftPreviewAdmin(receiver),
+        draftPreviewAllowed: isAdminUser(receiver),
       });
     } catch (error) {
       console.error('Draft clear error:', error);
@@ -97,7 +93,7 @@ export const setupSocketHandlers = (io, socket) => {
       io.to(receiverRoom).emit(SOCKET_EVENTS.DRAFT_STOP, {
         senderId: userId,
         chatId,
-        draftPreviewAllowed: isDraftPreviewAdmin(receiver),
+        draftPreviewAllowed: isAdminUser(receiver),
       });
     } catch (error) {
       console.error('Draft stop error:', error);
@@ -122,7 +118,7 @@ export const setupSocketHandlers = (io, socket) => {
         io.to(receiverRoom).emit(SOCKET_EVENTS.DRAFT_CLEAR, {
           senderId: userId,
           chatId,
-          draftPreviewAllowed: isDraftPreviewAdmin(draftReceiver),
+          draftPreviewAllowed: isAdminUser(draftReceiver),
         });
       }
 

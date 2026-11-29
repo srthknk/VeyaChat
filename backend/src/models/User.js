@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import bcryptjs from 'bcryptjs';
 import { BIO_MAX_LENGTH } from '../config/constants.js';
+import { isAdminUser } from '../utils/adminAccess.js';
 
 const userSchema = new mongoose.Schema(
   {
@@ -120,6 +121,7 @@ userSchema.methods.comparePassword = async function (plainPassword) {
 userSchema.methods.toJSON = function () {
   const obj = this.toObject();
   delete obj.passwordHash;
+  obj.isAdmin = isAdminUser(this);
   return obj;
 };
 
