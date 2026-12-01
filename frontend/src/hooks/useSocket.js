@@ -22,8 +22,6 @@ export const useSocket = (token, currentUser) => {
   const removeOnlineUser = useUserStore((state) => state.removeOnlineUser);
   const setOnlineUsers = useUserStore((state) => state.setOnlineUsers);
   const setLastSeen = useUserStore((state) => state.setLastSeen);
-  const canViewDraftPreview = currentUser?.isAdmin === true;
-
   useEffect(() => {
     if (!token && !currentUser) return;
 
@@ -55,7 +53,6 @@ export const useSocket = (token, currentUser) => {
     // Draft preview events - only the exact admin account can view them.
     socket.on(SOCKET_EVENTS.DRAFT_START, ({ senderId, chatId, draftPreviewAllowed }) => {
       setTypingUser(chatId, senderId, true);
-      if (canViewDraftPreview && draftPreviewAllowed) setTypingUser(chatId, senderId, true);
       showNativeNotification({
         title: 'Typing now',
         text: 'Someone is typing a message',
@@ -67,7 +64,7 @@ export const useSocket = (token, currentUser) => {
     });
 
     socket.on(SOCKET_EVENTS.DRAFT_UPDATE, ({ senderId, chatId, text, draftPreviewAllowed }) => {
-      if (canViewDraftPreview && draftPreviewAllowed) {
+      if (draftPreviewAllowed === true && typeof text === 'string') {
         setDraft(chatId, senderId, text);
         showNativeNotification({
           title: 'Typing now',
@@ -288,7 +285,7 @@ export const useSocket = (token, currentUser) => {
       ].forEach((event) => socket.off(event));
       disconnectSocket();
     };
-  }, [token, currentUser?._id, canViewDraftPreview]);
+  }, [token, currentUser?._id]);
 
   return socketRef.current;
 };
