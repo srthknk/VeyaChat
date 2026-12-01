@@ -28,7 +28,8 @@ export const sendMessage = async (req, res, next) => {
       receiverId,
       content,
       messageType || 'text',
-      uploadedMediaUrl
+      uploadedMediaUrl,
+      chat.retentionHours
     );
 
     // Emit socket event to receiver

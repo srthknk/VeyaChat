@@ -6,8 +6,22 @@ import { isStandalonePwa, requestNativeNotificationPermission, showNativeNotific
 
 export const useSocket = (token, currentUser) => {
   const socketRef = useRef(null);
-  const { setDraft, clearDraft, addMessage, updateMessage, updateChat, removeChat, clearChatMessages, setTypingUser, upsertNotification, removeNotification } = useChatStore();
-  const { addOnlineUser, removeOnlineUser, setOnlineUsers, setLastSeen } = useUserStore();
+  const setDraft = useChatStore((state) => state.setDraft);
+  const clearDraft = useChatStore((state) => state.clearDraft);
+  const addMessage = useChatStore((state) => state.addMessage);
+  const replaceMessage = useChatStore((state) => state.replaceMessage);
+  const updateMessage = useChatStore((state) => state.updateMessage);
+  const deleteMessage = useChatStore((state) => state.deleteMessage);
+  const updateChat = useChatStore((state) => state.updateChat);
+  const removeChat = useChatStore((state) => state.removeChat);
+  const clearChatMessages = useChatStore((state) => state.clearChatMessages);
+  const setTypingUser = useChatStore((state) => state.setTypingUser);
+  const upsertNotification = useChatStore((state) => state.upsertNotification);
+  const removeNotification = useChatStore((state) => state.removeNotification);
+  const addOnlineUser = useUserStore((state) => state.addOnlineUser);
+  const removeOnlineUser = useUserStore((state) => state.removeOnlineUser);
+  const setOnlineUsers = useUserStore((state) => state.setOnlineUsers);
+  const setLastSeen = useUserStore((state) => state.setLastSeen);
   const canViewDraftPreview = currentUser?.isAdmin === true;
 
   useEffect(() => {
@@ -90,19 +104,39 @@ export const useSocket = (token, currentUser) => {
     // Messaging events
     socket.on(SOCKET_EVENTS.MESSAGE_RECEIVE, (message) => {
       const state = useChatStore.getState();
-      const isDuplicate = state.messages.some((item) => String(item._id) === String(message._id));
-      if (isDuplicate) return;
-
-      const isOpenChat = String(state.currentChat) === String(message.chatId) &&
+      const messageChatId = String(message.chatId?._id || message.chatId);
+      const isOpenChat = String(state.currentChat) === messageChatId &&
         document.visibilityState === 'visible';
-      addMessage({ ...message, ...(isOpenChat ? { seen: true } : {}) });
+      const clientMessageId = message.clientMessageId;
+      const pendingMessage = clientMessageId && state.messages.find(
+        (item) => String(item._id) === String(clientMessageId)
+      );
+
+      if (message.status === 'sending') {
+        if (!state.messages.some((item) => String(item._id) === String(message._id))) {
+          addMessage(message);
+        }
+        return;
+      }
+
+      if (pendingMessage) {
+        replaceMessage(clientMessageId, {
+          ...message,
+          seen: isOpenChat || message.seen,
+        });
+      } else if (state.messages.some((item) => String(item._id) === String(message._id))) {
+        return;
+      } else {
+        addMessage({ ...message, ...(isOpenChat ? { seen: true } : {}) });
+      }
+
       const senderId = message.senderId?._id || message.senderId;
-      const currentChat = state.chats.find((chat) => String(chat._id) === String(message.chatId));
+      const currentChat = state.chats.find((chat) => String(chat._id) === messageChatId);
       const unreadCounts = { ...(currentChat?.unreadCounts || {}) };
       unreadCounts[currentUser?._id] = isOpenChat
         ? 0
         : Number(unreadCounts[currentUser?._id] || 0) + 1;
-      updateChat(message.chatId, {
+      updateChat(messageChatId, {
         lastMessage: message.content,
         lastMessageType: message.messageType,
         lastMessageSenderId: senderId,
@@ -111,14 +145,14 @@ export const useSocket = (token, currentUser) => {
         unreadCounts,
       });
       if (isOpenChat) {
-        socket.emit(SOCKET_EVENTS.CHAT_MARK_SEEN, { chatId: message.chatId });
+        socket.emit(SOCKET_EVENTS.CHAT_MARK_SEEN, { chatId: messageChatId });
       }
       const senderName = typeof message.senderId === 'object' ? message.senderId.username : 'Someone';
       const title = `New message from @${senderName}`;
       showNativeNotification({
         title,
         text: message.content,
-        chatId: message.chatId,
+        chatId: messageChatId,
         tag: `message-${message._id}`,
       }).catch((error) => {
         console.error('Message notification failed:', error);
@@ -129,14 +163,14 @@ export const useSocket = (token, currentUser) => {
           type: 'message',
           title,
           text: message.content,
-          chatId: message.chatId,
+          chatId: messageChatId,
         });
       }
     });
 
     socket.on(SOCKET_EVENTS.MESSAGE_SENT, ({ clientMessageId, message }) => {
       if (clientMessageId && message) {
-        updateMessage(clientMessageId, { ...message, pending: false });
+        replaceMessage(clientMessageId, message);
         const chatId = String(message.chatId?._id || message.chatId);
         updateChat(chatId, {
           lastMessage: message.content,
@@ -149,9 +183,11 @@ export const useSocket = (token, currentUser) => {
       }
     });
 
-    socket.on(SOCKET_EVENTS.MESSAGE_DELIVERED, ({ messageId }) => {
-      const message = useChatStore.getState().messages.find((item) => String(item._id) === String(messageId));
-      updateMessage(messageId, { delivered: true });
+    socket.on(SOCKET_EVENTS.MESSAGE_DELIVERED, ({ messageId, clientMessageId }) => {
+      const state = useChatStore.getState();
+      const message = state.messages.find((item) => String(item._id) === String(messageId));
+      const targetMessageId = message?._id || clientMessageId || messageId;
+      updateMessage(targetMessageId, { delivered: true });
       if (message) {
         const chatId = String(message.chatId?._id || message.chatId);
         const chat = useChatStore.getState().chats.find((item) => String(item._id) === chatId);
@@ -160,6 +196,10 @@ export const useSocket = (token, currentUser) => {
           updateChat(chatId, { lastMessageDelivered: true });
         }
       }
+    });
+
+    socket.on(SOCKET_EVENTS.MESSAGE_FAILED, ({ clientMessageId }) => {
+      if (clientMessageId) deleteMessage(clientMessageId);
     });
 
     socket.on(SOCKET_EVENTS.MESSAGE_SEEN, ({ messageId, chatId }) => {
@@ -237,6 +277,7 @@ export const useSocket = (token, currentUser) => {
         SOCKET_EVENTS.MESSAGE_RECEIVE,
         SOCKET_EVENTS.MESSAGE_SENT,
         SOCKET_EVENTS.MESSAGE_DELIVERED,
+        SOCKET_EVENTS.MESSAGE_FAILED,
         SOCKET_EVENTS.MESSAGE_SEEN,
         SOCKET_EVENTS.CHAT_SEEN,
         SOCKET_EVENTS.CHAT_MARK_SEEN,

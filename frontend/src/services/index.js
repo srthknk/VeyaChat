@@ -28,7 +28,6 @@ export const chatService = {
 
 export const messageService = {
   getMessages: (chatId, page = 1) => client.get(`/api/messages/${chatId}`, { params: { page } }),
-  sendMessage: (data) => client.post('/api/messages/send', data),
   deleteMessage: (id) => client.delete(`/api/messages/${id}`),
   editMessage: (id, data) => client.patch(`/api/messages/${id}`, data),
 };

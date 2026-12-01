@@ -124,14 +124,46 @@ export const useChatStore = create((set, get) => ({
   updateMessage: (messageId, updates) => {
     set((state) => ({
       messages: state.messages.map((msg) =>
-        msg._id === messageId ? { ...msg, ...updates } : msg
+        String(msg._id) === String(messageId) ? { ...msg, ...updates } : msg
       ),
     }));
   },
 
+  replaceMessage: (clientMessageId, message) => {
+    set((state) => {
+      const clientId = String(clientMessageId);
+      const savedId = String(message._id);
+      const clientIndex = state.messages.findIndex((item) => String(item._id) === clientId);
+      const savedIndex = state.messages.findIndex((item) => String(item._id) === savedId);
+      const existing = clientIndex >= 0
+        ? state.messages[clientIndex]
+        : savedIndex >= 0 ? state.messages[savedIndex] : null;
+      const savedMessage = {
+        ...existing,
+        ...message,
+        delivered: Boolean(message.delivered || existing?.delivered),
+        seen: Boolean(message.seen || existing?.seen),
+        status: 'sent',
+      };
+
+      if (clientIndex < 0 && savedIndex < 0) {
+        return { messages: [...state.messages, savedMessage] };
+      }
+
+      const insertAt = Math.min(
+        ...[clientIndex, savedIndex].filter((index) => index >= 0)
+      );
+      const messages = state.messages.filter((item) => (
+        String(item._id) !== clientId && String(item._id) !== savedId
+      ));
+      messages.splice(Math.min(insertAt, messages.length), 0, savedMessage);
+      return { messages };
+    });
+  },
+
   deleteMessage: (messageId) => {
     set((state) => ({
-      messages: state.messages.filter((msg) => msg._id !== messageId),
+      messages: state.messages.filter((msg) => String(msg._id) !== String(messageId)),
     }));
   },
 

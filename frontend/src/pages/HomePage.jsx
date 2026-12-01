@@ -7,7 +7,8 @@ import { useChatStore } from '../store/index.js';
 import messageHero from '../assets/veya-message-hero.jpeg';
 
 export default function HomePage() {
-  const { chats, setChats } = useChatStore();
+  const chats = useChatStore((state) => state.chats);
+  const setChats = useChatStore((state) => state.setChats);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {

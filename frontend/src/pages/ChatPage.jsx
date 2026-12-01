@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { shallow } from 'zustand/shallow';
 import Sidebar from '../components/Sidebar.jsx';
 import MessageItem from '../components/MessageItem.jsx';
-import MessageInput from '../components/MessageInput.jsx';
+import MessageComposer from '../components/MessageComposer.jsx';
 import ChatItem from '../components/ChatItem.jsx';
 import { chatService, messageService } from '../services/index.js';
 import { getSocket } from '../services/socket.js';
@@ -13,6 +14,7 @@ import { formatRelativeTime } from '../utils/helpers.js';
 import Avatar from '../components/Avatar.jsx';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faEllipsisVertical, faPhone, faVideo } from '@fortawesome/free-solid-svg-icons';
+import { SOCKET_EVENTS } from '../config/constants.js';
 
 export default function ChatPage() {
   const { chatId } = useParams();
@@ -21,7 +23,27 @@ export default function ChatPage() {
   const onlineUsers = useUserStore((state) => state.onlineUsers);
   const onlineUsersLoaded = useUserStore((state) => state.onlineUsersLoaded);
   const userLastSeen = useUserStore((state) => state.userLastSeen);
-  const { messages: storeMessages, drafts, typingUsers, chats, addMessage: addStoreMessage, updateMessage, deleteMessage, upsertChat, setChats } = useChatStore();
+  const chatMessagesSelector = useMemo(() => {
+    let previousMessages = [];
+    return (state) => {
+      const nextMessages = state.messages.filter(
+        (message) => String(message.chatId?._id || message.chatId) === String(chatId)
+      );
+      if (shallow(previousMessages, nextMessages)) return previousMessages;
+      previousMessages = nextMessages;
+      return nextMessages;
+    };
+  }, [chatId]);
+  const chatMessages = useChatStore(chatMessagesSelector);
+  const addStoreMessage = useChatStore((state) => state.addMessage);
+  const replaceMessage = useChatStore((state) => state.replaceMessage);
+  const updateMessage = useChatStore((state) => state.updateMessage);
+  const upsertChat = useChatStore((state) => state.upsertChat);
+  const updateChat = useChatStore((state) => state.updateChat);
+  const setChats = useChatStore((state) => state.setChats);
+  const sidebarChatInStore = useChatStore(
+    (state) => state.chats.find((item) => String(item._id) === String(chatId))
+  );
   const [chat, setChat] = useState(null);
   const [loading, setLoading] = useState(true);
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
@@ -35,9 +57,13 @@ export default function ChatPage() {
     ? onlineUsers.has(String(otherUser?._id))
     : otherUser?.isOnline;
   const otherLastSeen = userLastSeen[otherUser?._id] || otherUser?.lastSeen;
-  const draftText = otherUser ? (drafts[chatId]?.[otherUser._id] || '') : '';
-  const isTyping = !!draftText || !!typingUsers[chatId]?.[otherUser?._id];
-  const chatMessages = storeMessages.filter((message) => String(message.chatId?._id || message.chatId) === String(chatId));
+  const draftText = useChatStore((state) => (
+    otherUser ? state.drafts[chatId]?.[otherUser._id] || '' : ''
+  ));
+  const remoteIsTyping = useChatStore((state) => (
+    otherUser ? Boolean(state.typingUsers[chatId]?.[otherUser._id]) : false
+  ));
+  const isTyping = Boolean(draftText) || remoteIsTyping;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -139,16 +165,17 @@ export default function ChatPage() {
     });
   };
 
-  const handleSendMessage = async (message) => {
+  const handleSendMessage = (message) => {
     if (!otherUser) return;
 
     const payload = typeof message === 'string'
       ? { content: message, messageType: 'text' }
       : message;
 
-    const temporaryId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const temporaryId = `temp_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     const optimisticMessage = {
       _id: temporaryId,
+      clientMessageId: temporaryId,
       chatId,
       senderId: currentUser,
       receiverId: otherUser,
@@ -158,35 +185,45 @@ export default function ChatPage() {
       createdAt: new Date().toISOString(),
       delivered: false,
       seen: false,
-      pending: true,
+      status: 'sending',
     };
     addStoreMessage(optimisticMessage);
 
-    try {
-      const socket = getSocket();
-
-      // Clear draft on receiver side
-      socket?.emit('draftClear', {
-        receiverId: otherUser._id,
-        chatId,
-      });
-
-      const response = await messageService.sendMessage({
-        receiverId: otherUser._id,
-        content: payload.content,
-        messageType: payload.messageType,
-        mediaUrl: payload.mediaUrl || null,
-        clientMessageId: temporaryId,
-      });
-
-      updateMessage(temporaryId, {
-        ...response.data.data.message,
-        pending: false,
-      });
-    } catch (error) {
-      console.error('Failed to send message:', error);
-      deleteMessage(temporaryId);
+    const socket = getSocket();
+    if (!socket) {
+      updateMessage(temporaryId, { status: 'failed' });
+      console.error('Failed to send message: Socket is unavailable');
+      return;
     }
+
+    socket.timeout(20000).emit(SOCKET_EVENTS.MESSAGE_SEND, {
+      chatId,
+      receiverId: otherUser._id,
+      content: payload.content,
+      messageType: payload.messageType,
+      mediaUrl: payload.mediaUrl || null,
+      clientMessageId: temporaryId,
+    }, (timeoutError, response) => {
+      if (timeoutError || !response?.success || !response.data?.message) {
+        const errorMessage = timeoutError
+          ? 'Message acknowledgement timed out'
+          : response?.error || 'The message could not be saved';
+        console.error('Failed to send message:', errorMessage);
+        updateMessage(temporaryId, { status: 'failed' });
+        return;
+      }
+
+      const savedMessage = response.data.message;
+      replaceMessage(temporaryId, savedMessage);
+      updateChat(String(savedMessage.chatId?._id || savedMessage.chatId), {
+        lastMessage: savedMessage.content,
+        lastMessageType: savedMessage.messageType,
+        lastMessageSenderId: savedMessage.senderId?._id || savedMessage.senderId,
+        lastMessageTime: savedMessage.createdAt,
+        lastMessageDelivered: savedMessage.delivered,
+        lastMessageSeen: savedMessage.seen,
+      });
+    });
   };
 
   const handleClearChat = async () => {
@@ -216,7 +253,7 @@ export default function ChatPage() {
 
   const handleDeleteChat = async () => {
     await chatService.deleteChat(chatId);
-    setChats(chats.filter((item) => item._id !== chatId));
+    setChats(useChatStore.getState().chats.filter((item) => String(item._id) !== String(chatId)));
     navigate('/home', { replace: true });
   };
 
@@ -229,7 +266,7 @@ export default function ChatPage() {
     return <div className="text-center p-4">Loading chat...</div>;
   }
 
-  const sidebarChat = chats.find((item) => item._id === chatId) || chat;
+  const sidebarChat = sidebarChatInStore || chat;
 
   return (
     <div className="chat-page-shell fixed inset-x-0 top-0 flex min-h-0 flex-col overflow-hidden overscroll-none bg-background md:relative md:h-[100dvh]">
@@ -253,12 +290,9 @@ export default function ChatPage() {
                 <span className="min-w-0">
                   <h2 className="truncate text-base font-semibold text-textPrimary sm:text-lg">{otherDisplayName}</h2>
                   <p className="truncate text-xs text-textSecondary sm:text-sm">
-                    {isOtherUserOnline ? (
-                      <span className="inline-flex items-center gap-1.5 text-secondary">
-                        <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden="true" />
-                        Online
-                      </span>
-                    ) : <span>Last seen {formatRelativeTime(otherLastSeen)}</span>}
+                    {isOtherUserOnline
+                      ? <span className="text-secondary">Online</span>
+                      : <span>Last seen {formatRelativeTime(otherLastSeen)}</span>}
                   </p>
                 </span>
               </button>
@@ -329,7 +363,7 @@ export default function ChatPage() {
 
           {/* Message Input */}
           <div className="chat-composer shrink-0">
-            <MessageInput onSend={handleSendMessage} disabled={!chat} chatId={chatId} receiverId={otherUser?._id} />
+            <MessageComposer onSend={handleSendMessage} disabled={!chat} chatId={chatId} receiverId={otherUser?._id} />
           </div>
         </main>
       </div>

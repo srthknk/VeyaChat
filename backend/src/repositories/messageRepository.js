@@ -9,8 +9,7 @@ const decryptDocument = (message) => {
 
 export class MessageRepository {
   static async create(messageData) {
-    const message = new Message(messageData);
-    return await message.save();
+    return Message.create(messageData);
   }
 
   static async findById(messageId) {

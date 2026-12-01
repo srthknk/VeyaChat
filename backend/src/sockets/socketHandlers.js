@@ -2,7 +2,9 @@ import { SOCKET_EVENTS } from '../config/constants.js';
 import ChatService from '../services/chatService.js';
 import UserService from '../services/userService.js';
 import MessageService from '../services/messageService.js';
+import cloudinary from '../config/cloudinary.js';
 import { isAdminUser } from '../utils/adminAccess.js';
+import { validateSocketMessagePayload } from '../utils/socketMessagePayload.js';
 
 export const setupSocketHandlers = (io, socket) => {
   const userId = socket.handshake.auth.userId;
@@ -105,35 +107,128 @@ export const setupSocketHandlers = (io, socket) => {
 
   // ==================== MESSAGING EVENTS ====================
 
-  socket.on(SOCKET_EVENTS.MESSAGE_SEND, async (data) => {
-    const { chatId, receiverId, content, messageType } = data;
-
+  socket.on(SOCKET_EVENTS.MESSAGE_SEND, async (data, acknowledge) => {
+    let payload;
+    let receiverRoom;
+    let provisionalSent = false;
+    let acknowledged = false;
     try {
-      if (!(await UserService.hasRecentLocation(userId))) {
-        socket.emit('error', { message: 'Recent location access is required to use chat.' });
-        return;
+      payload = validateSocketMessagePayload(data);
+      const { chatId, receiverId, content, messageType, mediaUrl, clientMessageId } = payload;
+
+      const [hasRecentLocation, chat] = await Promise.all([
+        UserService.hasRecentLocation(userId),
+        ChatService.getChatById(chatId),
+      ]);
+      if (!hasRecentLocation) {
+        const error = new Error('Recent location access is required to use chat.');
+        error.statusCode = 403;
+        throw error;
       }
 
-      // Clear draft when message is sent
-      const receiverRoom = `user:${receiverId}`;
-      const draftReceiver = await getDraftPreviewReceiver(receiverId);
-      if (draftReceiver) {
-        io.to(receiverRoom).emit(SOCKET_EVENTS.DRAFT_CLEAR, {
-          senderId: userId,
-          chatId,
-          draftPreviewAllowed: isAdminUser(draftReceiver),
-        });
+      if (String(userId) === String(receiverId)) {
+        const error = new Error('You cannot send a message to yourself.');
+        error.statusCode = 400;
+        throw error;
       }
 
-      // Send message to receiver
-      io.to(receiverRoom).emit(SOCKET_EVENTS.MESSAGE_RECEIVE, {
-        senderId: userId,
+      const participantIds = chat.participants.map((participant) => String(participant._id || participant));
+      if (!participantIds.includes(String(userId)) || !participantIds.includes(String(receiverId))) {
+        const error = new Error('You are not a participant in this chat.');
+        error.statusCode = 403;
+        throw error;
+      }
+      const sender = chat.participants.find((participant) => String(participant._id || participant) === String(userId));
+      const receiver = chat.participants.find((participant) => String(participant._id || participant) === String(receiverId));
+
+      receiverRoom = `user:${receiverId}`;
+      const senderRoom = `user:${userId}`;
+      const createdAt = new Date();
+      const provisionalMessage = {
+        _id: clientMessageId,
+        clientMessageId,
         chatId,
+        senderId: userId,
+        receiverId,
         content,
         messageType,
+        mediaUrl,
+        createdAt,
+        delivered: false,
+        seen: false,
+        status: 'sending',
+      };
+      const messagePersistence = (async () => {
+        let uploadedMediaUrl = mediaUrl;
+        if (typeof mediaUrl === 'string' && mediaUrl.startsWith('data:')) {
+          const upload = await cloudinary.uploader.upload(mediaUrl, {
+            folder: 'veya/messages',
+            resource_type: 'auto',
+          });
+          uploadedMediaUrl = upload.secure_url;
+        }
+
+        return MessageService.sendMessageRealtime(
+          chatId,
+          userId,
+          receiverId,
+          content,
+          messageType,
+          uploadedMediaUrl,
+          chat.retentionHours,
+          sender,
+          receiver
+        );
+      })();
+
+      io.to(receiverRoom).emit(SOCKET_EVENTS.DRAFT_CLEAR, {
+        senderId: userId,
+        chatId,
+        draftPreviewAllowed: false,
+      });
+      io.to(receiverRoom).emit(SOCKET_EVENTS.MESSAGE_RECEIVE, provisionalMessage);
+      provisionalSent = true;
+
+      const { message: savedMessage, chatUpdate } = await messagePersistence;
+      io.to(senderRoom).emit(SOCKET_EVENTS.MESSAGE_SENT, {
+        clientMessageId,
+        message: savedMessage,
+      });
+      acknowledge?.({ success: true, data: { message: savedMessage } });
+      acknowledged = true;
+
+      await chatUpdate;
+      if ((io.sockets.adapter.rooms.get(receiverRoom)?.size || 0) > 0) {
+        try {
+          await MessageService.markMessageDelivered(savedMessage._id);
+          savedMessage.delivered = true;
+          io.to(senderRoom).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, {
+            messageId: savedMessage._id,
+            clientMessageId,
+          });
+        } catch (error) {
+          console.error('Unable to mark saved message as delivered:', error);
+        }
+      }
+
+      io.to(receiverRoom).emit(SOCKET_EVENTS.MESSAGE_RECEIVE, {
+        ...savedMessage,
+        clientMessageId,
+        status: 'sent',
       });
     } catch (error) {
-      socket.emit('error', { message: 'Failed to send message' });
+      console.error('Socket message send failed:', error);
+      if (provisionalSent && !acknowledged && receiverRoom && payload) {
+        io.to(receiverRoom).emit(SOCKET_EVENTS.MESSAGE_FAILED, {
+          clientMessageId: payload.clientMessageId,
+        });
+      }
+      if (!acknowledged) {
+        acknowledge?.({
+          success: false,
+          error: error.statusCode ? error.message : 'Unable to save message. Please try again.',
+        });
+      }
     }
   });
 

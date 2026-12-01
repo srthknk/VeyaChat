@@ -4,7 +4,7 @@ import { useDraft } from '../hooks/useDraft.js';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPaperclip, faFaceSmile, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 
-export default function MessageInput({ onSend, disabled, chatId, receiverId }) {
+export default function MessageComposer({ onSend, disabled, chatId, receiverId }) {
   const [message, setMessage] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [gifOpen, setGifOpen] = useState(false);

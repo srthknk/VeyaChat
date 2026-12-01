@@ -16,9 +16,10 @@ export const SOCKET_EVENTS = {
   DRAFT_STOP: 'draftStop',
   
   // Messaging
-  MESSAGE_SEND: 'messageSend',
+  MESSAGE_SEND: 'send_message',
   MESSAGE_SENT: 'messageSent',
   MESSAGE_RECEIVE: 'messageReceive',
+  MESSAGE_FAILED: 'messageFailed',
   MESSAGE_DELIVERED: 'messageDelivered',
   MESSAGE_SEEN: 'messageSeen',
   CHAT_SEEN: 'chatSeen',

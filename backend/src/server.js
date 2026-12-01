@@ -37,6 +37,7 @@ const isAllowedOrigin = (origin) => (
 const app = express();
 const httpServer = createServer(app);
 const io = new SocketIOServer(httpServer, {
+  maxHttpBufferSize: 30 * 1024 * 1024,
   cors: {
     origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
     credentials: true,

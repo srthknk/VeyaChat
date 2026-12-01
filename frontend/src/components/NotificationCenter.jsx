@@ -5,7 +5,8 @@ import { useChatStore } from '../store/index.js';
 
 export default function NotificationCenter() {
   const navigate = useNavigate();
-  const { notifications, removeNotification } = useChatStore();
+  const notifications = useChatStore((state) => state.notifications);
+  const removeNotification = useChatStore((state) => state.removeNotification);
 
   useEffect(() => {
     const timers = notifications.map((notification) => (

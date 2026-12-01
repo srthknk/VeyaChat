@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { formatTime } from '../utils/helpers.js';
 import Avatar from './Avatar.jsx';
 
-export default function MessageItem({ message, isOwn }) {
+function MessageItem({ message, isOwn }) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const mediaUrl = message.mediaUrl || message.content;
+  const isSending = message.status === 'sending';
+  const isFailed = message.status === 'failed';
+  const statusLabel = isSending ? 'Sending' : isFailed ? 'Failed to send' : message.seen ? 'Seen' : message.delivered ? 'Delivered' : 'Sent';
+  const statusText = isSending ? '· Sending' : isFailed ? '· Failed' : message.seen ? '✓✓' : message.delivered ? '✓✓' : '✓';
   const shareMedia = async () => {
     if (navigator.share) await navigator.share({ title: 'Veya attachment', url: mediaUrl });
     else await navigator.clipboard.writeText(mediaUrl);
@@ -42,11 +46,11 @@ export default function MessageItem({ message, isOwn }) {
           {formatTime(message.createdAt)}
           {isOwn && (
             <span
-              className={`ml-1 font-semibold ${message.seen ? 'text-green-100' : message.delivered ? 'text-white/70' : 'text-white/60'}`}
-              aria-label={message.pending ? 'Sending' : message.seen ? 'Seen' : message.delivered ? 'Delivered' : 'Sent'}
-              title={message.pending ? 'Sending' : message.seen ? 'Seen' : message.delivered ? 'Delivered' : 'Sent'}
+              className={`ml-1 font-semibold ${isFailed ? 'text-red-200' : message.seen ? 'text-green-100' : message.delivered ? 'text-white/70' : 'text-white/60'}`}
+              aria-label={statusLabel}
+              title={statusLabel}
             >
-              {message.pending ? '· Sending' : message.seen ? '✓✓' : message.delivered ? '✓✓' : '✓'}
+              {statusText}
             </span>
           )}
         </p>
@@ -66,3 +70,5 @@ export default function MessageItem({ message, isOwn }) {
     </motion.div>
   );
 }
+
+export default memo(MessageItem);
