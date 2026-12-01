@@ -13,24 +13,18 @@ Your ChatApp is fully operational! Follow these steps to test all features.
 2. Window 2: http://localhost:5173/ (User B)
    - **Tip**: Use Incognito/Private window for User B
 
-### Step 2: Register User A
+### Step 2: Sign in User A
 ```
 Window 1:
-- Click "Register"
-- Username: alice
-- Mobile: +11234567890
-- Password: password123
-- Click "Register"
+- Click "Continue with Google"
+- Sign in with a Google account
 ```
 
-### Step 3: Register User B
+### Step 3: Sign in User B
 ```
 Window 2:
-- Click "Register"
-- Username: bob
-- Mobile: +19876543210
-- Password: password123
-- Click "Register"
+- Click "Continue with Google"
+- Sign in with a different Google account
 ```
 
 ### Step 4: Search & Chat
@@ -65,34 +59,15 @@ Window 2 (Bob):
 
 ## 🧬 Test Each Feature
 
-### ✅ Test 1: User Registration
-**What to Test**: Can you create an account?
+### ✅ Test 1: Google Sign-in and Session Restore
+**What to Test**: Does Google sign-in create the account and retain the session on this device?
 
 1. Navigate to http://localhost:5173
-2. Click "Register"
-3. Fill in:
-   - Username: testuser (4-20 chars)
-   - Mobile: +11111111111 (E.164 format)
-   - Password: testpass123 (8+ chars)
-4. Click "Register"
-5. ✅ Should redirect to home page
-
-**Expected**: New user in MongoDB, logged in with JWT token
-
----
-
-### ✅ Test 2: User Login
-**What to Test**: Can you login with existing account?
-
-1. Click "Logout"
-2. Click "Login"
-3. Fill in:
-   - Username: testuser
-   - Password: testpass123
-4. Click "Login"
-5. ✅ Should show home page
-
-**Expected**: Token stored in localStorage, user displayed in header
+2. Click "Continue with Google" and complete Google sign-in.
+3. ✅ First sign-in should create a profile and open the home page.
+4. Refresh the page.
+5. ✅ The same device/browser should restore the session without another sign-in.
+6. Log out, then verify the app returns to the sign-in page.
 
 ---
 
@@ -102,11 +77,9 @@ Window 2 (Bob):
 1. Go to Home page
 2. In search box, type: "bob"
 3. ✅ Should show Bob's profile
-4. Can search by:
-   - Username (case-insensitive)
-   - Mobile number (+format)
+4. Search by generated username (case-insensitive).
 
-**Expected**: Search results appear instantly, shows username, mobile, bio, online status
+**Expected**: Search results appear instantly and show username, bio, and online status
 
 ---
 
@@ -226,27 +199,8 @@ Window 2 (Bob):
 
 Use Postman or curl:
 
-#### Register
-```bash
-curl -X POST http://localhost:5000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "username": "testuser",
-    "mobile": "+11111111111",
-    "password": "password123",
-    "bio": "Test user"
-  }'
-```
-
-#### Login
-```bash
-curl -X POST http://localhost:5000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{
-    "username": "testuser",
-    "password": "password123"
-  }'
-```
+#### Google sign-in
+Use the Google sign-in button in the frontend. The backend verifies the Google credential and creates a profile the first time that account signs in.
 
 #### Search Users
 ```bash
@@ -328,9 +282,9 @@ localStorage.getItem('token')
 
 Use this to verify everything works:
 
-- [ ] Can register account
-- [ ] Can login with username
-- [ ] Can login with mobile
+- [ ] Can sign in with Google
+- [ ] First Google sign-in creates a profile automatically
+- [ ] Session survives a page refresh on the same device/browser
 - [ ] Can search for users
 - [ ] Can create chat with user
 - [ ] Can send text message
@@ -367,7 +321,7 @@ Use this to verify everything works:
 ## 🎯 What Works & What Doesn't
 
 ### ✅ WORKING
-- User registration & login
+- Google-only sign-in and automatic account creation
 - Real-time messaging
 - Live draft preview
 - User search

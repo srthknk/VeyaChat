@@ -17,10 +17,13 @@ export const setupSocketHandlers = (io, socket) => {
   socket.join(userRoom);
 
   // User comes online
-  UserService.updateOnlineStatus(userId, true, socket.id);
-  UserService.getOnlineUserIds().then((userIds) => {
-    socket.emit(SOCKET_EVENTS.ONLINE_USERS, { userIds });
+  UserService.updateOnlineStatus(userId, true).catch((error) => {
+    console.error('Unable to mark user online:', error);
   });
+  const onlineUserIds = [...new Set(
+    [...io.sockets.sockets.values()].map((connectedSocket) => String(connectedSocket.handshake.auth.userId))
+  )];
+  socket.emit(SOCKET_EVENTS.ONLINE_USERS, { userIds: onlineUserIds });
   io.emit(SOCKET_EVENTS.USER_ONLINE, { userId });
 
   // ==================== PRESENCE EVENTS ====================
@@ -191,9 +194,17 @@ export const setupSocketHandlers = (io, socket) => {
   // ==================== DISCONNECT ====================
 
   socket.on(SOCKET_EVENTS.DISCONNECT, async () => {
-    await UserService.updateOnlineStatus(userId, false);
-    io.emit(SOCKET_EVENTS.USER_OFFLINE, { userId });
-    console.log(`User ${userId} disconnected`);
+    try {
+      const activeSockets = await io.in(userRoom).allSockets();
+      if (activeSockets.size > 0) return;
+
+      const lastSeen = new Date();
+      await UserService.updateOnlineStatus(userId, false);
+      io.emit(SOCKET_EVENTS.USER_OFFLINE, { userId, lastSeen });
+      console.log(`User ${userId} disconnected`);
+    } catch (error) {
+      console.error('Unable to update user presence after disconnect:', error);
+    }
   });
 };
 

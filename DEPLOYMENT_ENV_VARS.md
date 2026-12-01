@@ -67,6 +67,13 @@ Authentication persists through the backend's `HttpOnly` `veya_session` cookie.
 Set `CLIENT_URL` and `CLIENT_URL_MOBILE` to the exact deployed Vercel origin,
 including `https://`, so credentialed cookies are accepted.
 
+The explicit full-database reset command is `npm run db:reset` from `backend`.
+It requires `NODE_ENV=production` and the one-time confirmation value
+`DATABASE_RESET_CONFIRM=DROP:<MONGODB_DB_NAME>` (use `DROP:incognito_chat` if
+the database name is omitted). It permanently drops every collection in the
+configured database; set the confirmation only for the reset and remove it
+immediately afterward. It is not run during deployment or startup.
+
 Render provides a `PORT` value automatically. If Render recommends its
 provided port, use that value or remove the manually added `PORT` variable.
 The application defaults to port `5000` when running locally.
@@ -169,5 +176,5 @@ It should return:
 }
 ```
 
-Then test registration, login, Google login, messaging, typing indicators,
+Then test Google sign-in and session restoration, messaging, typing indicators,
 file uploads, deletion OTP email, and mobile PWA installation.

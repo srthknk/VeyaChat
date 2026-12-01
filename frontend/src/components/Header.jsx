@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../hooks/useAuth.js';
 import Avatar from './Avatar.jsx';
 import VeyaLogo from './VeyaLogo.jsx';
-import { useChatStore } from '../store/index.js';
+import { useChatStore, useUserStore } from '../store/index.js';
 import { chatService, userService } from '../services/index.js';
 
 export default function Header() {
@@ -11,6 +11,8 @@ export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const { upsertChat } = useChatStore();
+  const onlineUsers = useUserStore((state) => state.onlineUsers);
+  const onlineUsersLoaded = useUserStore((state) => state.onlineUsersLoaded);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('incognitoTheme') === 'dark');
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -21,6 +23,9 @@ export default function Header() {
     || location.pathname === '/profile'
     || location.pathname === '/settings'
     || location.pathname.startsWith('/user/');
+  const isUserOnline = (profile) => (
+    onlineUsersLoaded ? onlineUsers.has(String(profile._id)) : profile.isOnline
+  );
 
   useEffect(() => {
     const query = searchQuery.trim();
@@ -79,7 +84,14 @@ export default function Header() {
                     <div className="mt-2 max-h-64 overflow-y-auto">
                       {searchResults.map((result) => (
                         <button key={result._id} type="button" onClick={async () => { const response = await chatService.createChat(result._id); upsertChat(response.data.data.chat); setSearchQuery(''); navigate(`/chat/${response.data.data.chat._id}`); }} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-100">
-                          <Avatar user={result} size="sm" />
+                          <span className="relative">
+                            <Avatar user={result} size="sm" />
+                            <span
+                              className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${isUserOnline(result) ? 'bg-green-500' : 'bg-gray-300'}`}
+                              title={isUserOnline(result) ? 'Online' : 'Offline'}
+                              aria-label={isUserOnline(result) ? 'Online' : 'Offline'}
+                            />
+                          </span>
                           <span><strong className="block text-sm text-textPrimary">@{result.username}</strong><small className="text-textSecondary">{result.bio || 'Available to chat'}</small></span>
                         </button>
                       ))}

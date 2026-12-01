@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { getSocket, connectSocket } from '../services/socket.js';
+import { connectSocket, disconnectSocket } from '../services/socket.js';
 import { useChatStore, useUserStore } from '../store/index.js';
 import { SOCKET_EVENTS } from '../config/constants.js';
 import { isStandalonePwa, requestNativeNotificationPermission, showNativeNotification } from '../services/notifications.js';
@@ -7,7 +7,7 @@ import { isStandalonePwa, requestNativeNotificationPermission, showNativeNotific
 export const useSocket = (token, currentUser) => {
   const socketRef = useRef(null);
   const { setDraft, clearDraft, addMessage, updateMessage, updateChat, removeChat, clearChatMessages, setTypingUser, upsertNotification, removeNotification } = useChatStore();
-  const { addOnlineUser, removeOnlineUser, setLastSeen } = useUserStore();
+  const { addOnlineUser, removeOnlineUser, setOnlineUsers, setLastSeen } = useUserStore();
   const canViewDraftPreview = currentUser?.isAdmin === true;
 
   useEffect(() => {
@@ -26,11 +26,12 @@ export const useSocket = (token, currentUser) => {
     });
 
     socket.on(SOCKET_EVENTS.ONLINE_USERS, ({ userIds }) => {
-      userIds.forEach((userId) => addOnlineUser(userId));
+      setOnlineUsers(userIds);
     });
 
-    socket.on(SOCKET_EVENTS.USER_OFFLINE, ({ userId }) => {
+    socket.on(SOCKET_EVENTS.USER_OFFLINE, ({ userId, lastSeen }) => {
       removeOnlineUser(userId);
+      if (lastSeen) setLastSeen(userId, lastSeen);
     });
 
     socket.on(SOCKET_EVENTS.LAST_SEEN_UPDATE, ({ userId, lastSeen }) => {
@@ -106,6 +107,7 @@ export const useSocket = (token, currentUser) => {
         lastMessageType: message.messageType,
         lastMessageSenderId: senderId,
         lastMessageSeen: isOpenChat,
+        lastMessageDelivered: message.delivered || false,
         unreadCounts,
       });
       if (isOpenChat) {
@@ -135,15 +137,39 @@ export const useSocket = (token, currentUser) => {
     socket.on(SOCKET_EVENTS.MESSAGE_SENT, ({ clientMessageId, message }) => {
       if (clientMessageId && message) {
         updateMessage(clientMessageId, { ...message, pending: false });
+        const chatId = String(message.chatId?._id || message.chatId);
+        updateChat(chatId, {
+          lastMessage: message.content,
+          lastMessageType: message.messageType,
+          lastMessageSenderId: message.senderId?._id || message.senderId,
+          lastMessageTime: message.createdAt,
+          lastMessageDelivered: message.delivered,
+          lastMessageSeen: message.seen,
+        });
       }
     });
 
     socket.on(SOCKET_EVENTS.MESSAGE_DELIVERED, ({ messageId }) => {
+      const message = useChatStore.getState().messages.find((item) => String(item._id) === String(messageId));
       updateMessage(messageId, { delivered: true });
+      if (message) {
+        const chatId = String(message.chatId?._id || message.chatId);
+        const chat = useChatStore.getState().chats.find((item) => String(item._id) === chatId);
+        if (String(chat?.lastMessageSenderId) === String(currentUser?._id)
+          && new Date(chat?.lastMessageTime).getTime() === new Date(message.createdAt).getTime()) {
+          updateChat(chatId, { lastMessageDelivered: true });
+        }
+      }
     });
 
     socket.on(SOCKET_EVENTS.MESSAGE_SEEN, ({ messageId, chatId }) => {
+      const message = useChatStore.getState().messages.find((item) => String(item._id) === String(messageId));
       updateMessage(messageId, { seen: true });
+      const currentChat = useChatStore.getState().chats.find((item) => String(item._id) === String(chatId));
+      if (message && String(currentChat?.lastMessageSenderId) === String(currentUser?._id)
+        && new Date(currentChat?.lastMessageTime).getTime() === new Date(message.createdAt).getTime()) {
+        updateChat(chatId, { lastMessageSeen: true, lastMessageDelivered: true });
+      }
     });
 
     socket.on(SOCKET_EVENTS.CHAT_SEEN, ({ chatId, readerId }) => {
@@ -152,8 +178,24 @@ export const useSocket = (token, currentUser) => {
         const unreadCounts = { ...(currentChat?.unreadCounts || {}) };
         unreadCounts[currentUser?._id] = 0;
         updateChat(chatId, { unreadCounts });
+        useChatStore.setState((state) => ({
+          messages: state.messages.map((message) => (
+            String(message.chatId?._id || message.chatId) === String(chatId) &&
+            String(message.receiverId?._id || message.receiverId) === String(currentUser?._id)
+              ? { ...message, seen: true }
+              : message
+          )),
+        }));
       } else if (String(currentChat?.lastMessageSenderId) === String(currentUser?._id)) {
-        updateChat(chatId, { lastMessageSeen: true });
+        updateChat(chatId, { lastMessageSeen: true, lastMessageDelivered: true });
+        useChatStore.setState((state) => ({
+          messages: state.messages.map((message) => (
+            String(message.chatId?._id || message.chatId) === String(chatId) &&
+            String(message.senderId?._id || message.senderId) === String(currentUser?._id)
+              ? { ...message, delivered: true, seen: true }
+              : message
+          )),
+        }));
       }
     });
 
@@ -164,6 +206,7 @@ export const useSocket = (token, currentUser) => {
         lastMessageTime: null,
         lastMessageSenderId: null,
         lastMessageSeen: false,
+        lastMessageDelivered: false,
         unreadCounts: {},
       });
     });
@@ -202,6 +245,7 @@ export const useSocket = (token, currentUser) => {
         SOCKET_EVENTS.MESSAGE_DELETE,
         SOCKET_EVENTS.MESSAGE_EDIT,
       ].forEach((event) => socket.off(event));
+      disconnectSocket();
     };
   }, [token, currentUser?._id, canViewDraftPreview]);
 

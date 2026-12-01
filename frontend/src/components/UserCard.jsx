@@ -1,4 +1,10 @@
+import { useUserStore } from '../store/index.js';
+
 export default function UserCard({ user, onSelect }) {
+  const isOnline = useUserStore((state) => (
+    state.onlineUsersLoaded ? state.onlineUsers.has(String(user._id)) : user.isOnline
+  ));
+
   return (
     <div
       onClick={() => onSelect(user)}
@@ -23,8 +29,10 @@ export default function UserCard({ user, onSelect }) {
         </div>
         <div
           className={`w-3 h-3 rounded-full ${
-            user.isOnline ? 'bg-secondary' : 'bg-gray-400'
+            isOnline ? 'bg-green-500' : 'bg-gray-300'
           }`}
+          title={isOnline ? 'Online' : 'Offline'}
+          aria-label={isOnline ? 'Online' : 'Offline'}
         />
       </div>
       {user.bio && <p className="text-sm text-textSecondary mt-2">{user.bio}</p>}

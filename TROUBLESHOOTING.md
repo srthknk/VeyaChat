@@ -309,7 +309,7 @@ npm run dev
 - [ ] Browser console (F12) shows no errors?
 - [ ] .env URLs match? (API_URL = SOCKET_URL)
 - [ ] Page loads at http://localhost:5173?
-- [ ] Can register account?
+- [ ] Can sign in with Google?
 - [ ] Can send message?
 - [ ] Real-time message appears instantly?
 - [ ] Draft preview shows when typing?

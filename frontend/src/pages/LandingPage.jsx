@@ -66,8 +66,7 @@ export default function LandingPage() {
           >
             <FontAwesomeIcon icon={darkMode ? faSun : faMoon} />
           </button>
-          <Link to="/login" className="rounded-xl border border-black px-3 py-2 text-xs transition duration-300 hover:-translate-y-0.5 hover:bg-white/10 sm:px-4 sm:py-2.5 sm:text-sm">Login</Link>
-          <Link to="/register" className="rounded-xl border border-black bg-[#5b35c9] px-3 py-2 text-xs text-white shadow-lg shadow-[#5b35c9]/20 transition duration-300 hover:-translate-y-0.5 hover:bg-[#6e48df] sm:px-4 sm:py-2.5 sm:text-sm">Register</Link>
+          <Link to="/login" className="rounded-xl border border-black bg-[#5b35c9] px-3 py-2 text-xs text-white shadow-lg shadow-[#5b35c9]/20 transition duration-300 hover:-translate-y-0.5 hover:bg-[#6e48df] sm:px-4 sm:py-2.5 sm:text-sm">Continue with Google</Link>
         </nav>
       </header>
 

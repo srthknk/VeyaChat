@@ -4,13 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuth } from './hooks/useAuth.js';
 import { useSocket } from './hooks/useSocket.js';
 import { authService } from './services/index.js';
+import { readPersistedToken } from './services/authStorage.js';
 import { useAuthStore } from './store/index.js';
 import './index.css';
 
 // Pages
 import LandingPage from './pages/LandingPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
-import RegisterPage from './pages/RegisterPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import ChatPage from './pages/ChatPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
@@ -19,7 +19,6 @@ import UserProfilePage from './pages/UserProfilePage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import NotificationCenter from './components/NotificationCenter.jsx';
 import LocationConsent from './components/LocationConsent.jsx';
-import GoogleRegisterPage from './pages/GoogleRegisterPage.jsx';
 import PrivacyPage from './pages/PrivacyPage.jsx';
 import OfflineNotice from './components/OfflineNotice.jsx';
 
@@ -55,19 +54,31 @@ function App() {
   useEffect(() => {
     let active = true;
     const restoreSession = async () => {
-      authService.getMe()
-      .then((response) => {
+      try {
+        const storedToken = await readPersistedToken().catch((error) => {
+          console.warn('Unable to read the persisted Veya session:', error);
+          return null;
+        });
+        if (active && storedToken) useAuthStore.getState().setToken(storedToken);
+        const response = await authService.getMe();
         if (active) setUser(response.data.data.user);
-      })
-      .catch((error) => {
+      } catch (error) {
         console.error('Failed to restore user:', error);
-        if (active && error.response?.status === 401 && token) {
+        if (
+          active &&
+          [401, 404].includes(error.response?.status) &&
+          (useAuthStore.getState().token || useAuthStore.getState().user)
+        ) {
           useAuthStore.getState().logout();
+          if (error.response.status === 404) {
+            authService.logout().catch((logoutError) => {
+              console.error('Unable to clear the expired device session:', logoutError);
+            });
+          }
         }
-      })
-      .finally(() => {
+      } finally {
         if (active) setAuthReady(true);
-      });
+      }
     };
 
     restoreSession();
@@ -83,15 +94,15 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <LocationConsent user={user}>
+        <LocationConsent key={user?._id || 'anonymous'} user={user}>
           <OfflineNotice />
           <NotificationCenter />
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/register/google" element={<GoogleRegisterPage />} />
+            <Route path="/register" element={<Navigate to="/login" replace />} />
+            <Route path="/register/google" element={<Navigate to="/login" replace />} />
             <Route path="/privacy" element={<PrivacyPage />} />
 
             {/* Protected Routes */}

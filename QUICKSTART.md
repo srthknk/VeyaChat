@@ -114,8 +114,8 @@ npm run dev
 ## 📝 API Endpoints
 
 ### Authentication
-- `POST /api/auth/register` - Register
-- `POST /api/auth/login` - Login
+- `POST /api/auth/google` - Google sign-in; creates an account on first use
+- `POST /api/auth/logout` - End this device's session
 - `GET /api/auth/me` - Get current user
 
 ### Users

@@ -30,27 +30,6 @@ export const searchUsers = async (req, res, next) => {
   }
 };
 
-export const checkUsernameAvailability = async (req, res, next) => {
-  try {
-    const { username } = req.query;
-    if (!username || !/^[a-zA-Z0-9_]{4,20}$/.test(username)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Username must be 4-20 letters, numbers, or underscores',
-      });
-    }
-
-    const available = await UserService.isUsernameAvailable(username);
-
-    res.status(200).json({
-      success: true,
-      data: { available },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
 export const getUserById = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -114,7 +93,7 @@ export const updateLocation = async (req, res, next) => {
 export const requestAccountDeletion = async (req, res, next) => {
   try {
     await AccountDeletionService.sendOtp(req.userId);
-    res.status(200).json({ success: true, message: 'A deletion code was sent to your Gmail address' });
+    res.status(200).json({ success: true, message: 'A deletion code was sent to your Google account email' });
   } catch (error) {
     next(error);
   }

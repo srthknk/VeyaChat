@@ -6,12 +6,6 @@ export const USERNAME_MAX_LENGTH = 20;
 export const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
 export const BIO_MAX_LENGTH = 30;
 
-// Password Validation
-export const PASSWORD_MIN_LENGTH = 8;
-
-// Phone Number Format
-export const PHONE_E164_REGEX = /^\+[1-9]\d{1,14}$/;
-
 // File Upload
 export const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
 export const ALLOWED_FILE_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt'];

@@ -53,7 +53,7 @@ http://localhost:5173/
 ## 📁 Quick Reference
 
 ### Frontend: http://localhost:5173/
-- Landing page with login/register
+- Google-only sign-in with automatic account creation
 - Home page with user search
 - Chat page with messages
 - Profile & Settings
@@ -64,7 +64,7 @@ http://localhost:5173/
 - MongoDB database
 
 ### Database
-- Users (usernames, phones)
+- Users (Google identity, generated usernames)
 - Chats (1-to-1 conversations)
 - Messages (with status tracking)
 
@@ -90,14 +90,14 @@ http://localhost:5173/
 **Window 1 (Chrome)**:
 ```
 1. http://localhost:5173/
-2. Register: alice / +11111111111 / pass123
+2. Sign in with a Google account
 3. Search: bob
 ```
 
 **Window 2 (Incognito)**:
 ```
 1. http://localhost:5173/
-2. Register: bob / +12222222222 / pass123
+2. Sign in with a different Google account
 3. Search: alice
 4. Send message
 ```
@@ -109,8 +109,8 @@ http://localhost:5173/
 ## 📊 API Endpoints
 
 ### Auth
-- `POST /api/auth/register` - Create account
-- `POST /api/auth/login` - Login
+- `POST /api/auth/google` - Verify Google sign-in and create an account on first use
+- `POST /api/auth/logout` - End this device's session
 - `GET /api/auth/me` - Get current user
 
 ### Users
@@ -290,8 +290,7 @@ taskkill /F /IM node.exe
 
 ## 🔐 Security
 
-✅ Password hashing (bcryptjs)  
-✅ JWT authentication (7-day expiry)  
+✅ Google credential verification and persistent per-device sessions
 ✅ Token validation on all API calls  
 ✅ Socket authentication  
 ✅ Input validation  
@@ -303,7 +302,7 @@ taskkill /F /IM node.exe
 ## 📈 Database
 
 ### Collections
-- **users** - User accounts with password hashing
+- **users** - User accounts with Google identity
 - **chats** - 1-to-1 conversations
 - **messages** - Messages with delivery tracking
 
@@ -464,9 +463,8 @@ The app will be available at `http://localhost:5173`
 ## API Routes
 
 ### Authentication
-- `POST /api/auth/register` - Register new user
-- `POST /api/auth/login` - Login user
-- `POST /api/auth/logout` - Logout
+- `POST /api/auth/google` - Google sign-in; creates an account on first use
+- `POST /api/auth/logout` - End this device's session
 - `GET /api/auth/me` - Get current user
 
 ### Users
@@ -511,13 +509,13 @@ The app will be available at `http://localhost:5173`
 
 ### users
 - username (unique, indexed)
-- mobile (unique, E.164 format)
-- passwordHash
+- googleId (unique)
+- googleEmail (unique)
+- mobile (optional)
 - profilePicture
 - bio
 - isOnline
 - lastSeen
-- socketId
 
 ### chats
 - participants (2 users)
@@ -546,10 +544,12 @@ The platform implements a debounced draft preview system:
 - When sender hits Send, draft is cleared for receiver
 
 ### Authentication
-- Registration with username, phone (E.164 format), password
-- Login with username OR phone + password
-- JWT tokens valid for 7 days
-- Passwords hashed with bcrypt
+- Google is the only sign-in provider; first sign-in creates a profile and generated username
+- Sessions use a signed token in an HttpOnly cookie and per-device IndexedDB storage
+- Session duration defaults to 365 days and can be changed with `JWT_EXPIRE`
+
+### Production database reset
+The full database reset is destructive and is never run during startup. To erase the configured production database, set `NODE_ENV=production` and `DATABASE_RESET_CONFIRM=DROP:<MONGODB_DB_NAME>` in the production environment, then run `npm run db:reset` from `backend`. If `MONGODB_DB_NAME` is unset, the configured default is `incognito_chat`. The reset command drops every collection in that database.
 
 ### File Uploads
 - Support for images, PDFs, and documents
@@ -575,8 +575,8 @@ The platform implements a debounced draft preview system:
 
 ## Security
 
-- Passwords hashed with bcryptjs
-- JWT for authentication
+- Google-only sign-in with verified identity tokens
+- Signed session tokens retained per device
 - CORS protection
 - Input validation and sanitization
 - XSS prevention

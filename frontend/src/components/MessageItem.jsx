@@ -40,7 +40,15 @@ export default function MessageItem({ message, isOwn }) {
         )}
         <p className={`mt-1 text-xs ${isOwn ? 'text-green-100' : 'text-textSecondary'}`}>
           {formatTime(message.createdAt)}
-          {isOwn && (message.pending ? ' · Sending' : message.seen ? ' ✓✓' : ' ✓')}
+          {isOwn && (
+            <span
+              className={`ml-1 font-semibold ${message.seen ? 'text-green-100' : message.delivered ? 'text-white/70' : 'text-white/60'}`}
+              aria-label={message.pending ? 'Sending' : message.seen ? 'Seen' : message.delivered ? 'Delivered' : 'Sent'}
+              title={message.pending ? 'Sending' : message.seen ? 'Seen' : message.delivered ? 'Delivered' : 'Sent'}
+            >
+              {message.pending ? '· Sending' : message.seen ? '✓✓' : message.delivered ? '✓✓' : '✓'}
+            </span>
+          )}
         </p>
       </div>
       {viewerOpen && (message.messageType === 'image' || message.messageType === 'video') && (

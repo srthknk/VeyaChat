@@ -26,6 +26,10 @@ const chatSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    lastMessageDelivered: {
+      type: Boolean,
+      default: false,
+    },
     lastMessageType: {
       type: String,
       default: 'text',

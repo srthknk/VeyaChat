@@ -16,13 +16,40 @@ const getCurrentPosition = () => new Promise((resolve, reject) => {
   });
 });
 
+const getGeolocationPermission = async () => {
+  if (!navigator.permissions?.query) return null;
+  try {
+    return await navigator.permissions.query({ name: 'geolocation' });
+  } catch (error) {
+    console.warn('Browser location permission state is unavailable:', error);
+    return null;
+  }
+};
+
+const hasStoredConsent = (consentKey) => {
+  try {
+    return localStorage.getItem(consentKey) === 'true';
+  } catch (error) {
+    console.error('Unable to read location consent:', error);
+    return false;
+  }
+};
+
+const storeConsent = (consentKey) => {
+  try {
+    localStorage.setItem(consentKey, 'true');
+  } catch (error) {
+    console.error('Unable to save location consent:', error);
+  }
+};
+
 export default function LocationConsent({ user, children }) {
   const [readyUserId, setReadyUserId] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [permissionState, setPermissionState] = useState('prompt');
+  const [permissionState, setPermissionState] = useState('checking');
   const [errorMessage, setErrorMessage] = useState('');
   const consentKey = user?._id ? getConsentKey(user._id) : null;
-  const ready = !user || readyUserId === user._id;
+  const ready = !user || readyUserId === user._id || permissionState === 'checking';
 
   const refreshLocation = useCallback(async () => {
     const { coords } = await getCurrentPosition();
@@ -33,57 +60,71 @@ export default function LocationConsent({ user, children }) {
     });
   }, []);
 
+  const handleBackgroundFailure = useCallback((error) => {
+    console.error('Background location refresh failed:', error);
+    if (error.code === 1 || error.code === 2) {
+      setPermissionState(error.code === 1 ? 'denied' : 'unavailable');
+      setErrorMessage(error.code === 1
+        ? 'Location access is blocked. Allow it in your browser settings, then try again.'
+        : 'Turn on location services for your device, then try again.');
+      setReadyUserId(null);
+    }
+  }, []);
+
   useEffect(() => {
     if (!user || !consentKey) {
       setReadyUserId(null);
+      setPermissionState('checking');
       return undefined;
     }
 
     let active = true;
     setReadyUserId(null);
-    setBusy(false);
+    setPermissionState('checking');
     setErrorMessage('');
 
-    if (localStorage.getItem(consentKey) === 'true') {
-      setBusy(true);
-      refreshLocation()
-        .then(() => {
-          if (active) {
-            setPermissionState('granted');
-            setReadyUserId(user._id);
-          }
-        })
-        .catch((error) => {
-          console.error('Location access or update failed:', error);
-          if (active) {
-            setPermissionState(error.code === 1 ? 'denied' : 'prompt');
-            setErrorMessage('Location is needed to continue. Check your device and browser settings, then try again.');
-          }
-        })
-        .finally(() => {
-          if (active) setBusy(false);
-        });
-    }
+    const initializeLocation = async () => {
+      const consented = hasStoredConsent(consentKey);
+      const permission = await getGeolocationPermission();
+      if (!active) return;
+
+      if (permission?.state === 'denied') {
+        setPermissionState('denied');
+        return;
+      }
+
+      if (permission?.state === 'prompt' || !consented) {
+        setPermissionState('prompt');
+        return;
+      }
+
+      setPermissionState('granted');
+      setReadyUserId(user._id);
+      refreshLocation().catch(handleBackgroundFailure);
+    };
+
+    initializeLocation().catch((error) => {
+      console.error('Unable to check location access:', error);
+      if (active) {
+        setPermissionState('prompt');
+        setErrorMessage('Veya could not check location access. Please allow location to continue.');
+      }
+    });
 
     return () => {
       active = false;
     };
-  }, [user?._id, consentKey, refreshLocation]);
+  }, [user?._id, consentKey, refreshLocation, handleBackgroundFailure]);
 
   useEffect(() => {
-    if (!user || !ready) return undefined;
+    if (!user || readyUserId !== user._id) return undefined;
 
     const interval = window.setInterval(() => {
-      refreshLocation().catch((error) => {
-        console.error('Location refresh failed:', error);
-        setPermissionState(error.code === 1 ? 'denied' : 'prompt');
-        setErrorMessage('Location access is required to keep using Veya. Re-enable it and try again.');
-        setReadyUserId(null);
-      });
+      refreshLocation().catch(handleBackgroundFailure);
     }, 60 * 60 * 1000);
 
     return () => window.clearInterval(interval);
-  }, [user, ready, refreshLocation]);
+  }, [user?._id, readyUserId, refreshLocation, handleBackgroundFailure]);
 
   const enableLocation = async () => {
     setBusy(true);
@@ -91,15 +132,17 @@ export default function LocationConsent({ user, children }) {
 
     try {
       await refreshLocation();
-      localStorage.setItem(consentKey, 'true');
+      storeConsent(consentKey);
       setPermissionState('granted');
       setReadyUserId(user._id);
     } catch (error) {
       console.error('Required location access failed:', error);
-      setPermissionState(error.code === 1 ? 'denied' : 'prompt');
+      setPermissionState(error.code === 1 ? 'denied' : error.code === 2 ? 'unavailable' : 'prompt');
       setErrorMessage(error.code === 1
         ? 'Location is blocked in your browser settings. Allow location for Veya, then try again.'
-        : 'Veya could not access or save your location. Check your connection and location settings, then try again.');
+        : error.code === 2
+          ? 'Location services are off on this device. Turn them on, then try again.'
+          : 'Veya could not access or save your location. Check your connection and location settings, then try again.');
     } finally {
       setBusy(false);
     }
@@ -122,7 +165,7 @@ export default function LocationConsent({ user, children }) {
             Location is blocked in your browser settings. Allow location for Veya in the site or app permissions, then try again.
           </p>
         )}
-        {errorMessage && permissionState !== 'denied' && (
+        {errorMessage && (
           <p role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
             {errorMessage}
           </p>
@@ -134,7 +177,7 @@ export default function LocationConsent({ user, children }) {
         )}
         <div className="mt-6 flex justify-end">
           <button type="button" onClick={enableLocation} disabled={busy || !navigator.geolocation} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            {busy ? 'Checking location...' : permissionState === 'denied' ? 'Try again' : 'Enable location and continue'}
+            {busy ? 'Enabling location...' : permissionState === 'denied' || permissionState === 'unavailable' ? 'Try again' : 'Enable location and continue'}
           </button>
         </div>
       </section>

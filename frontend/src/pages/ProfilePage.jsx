@@ -8,16 +8,12 @@ import { userService } from '../services/index.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useNavigate } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
-import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
-import { authService } from '../services/index.js';
 
 export default function ProfilePage() {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [avatarLoading, setAvatarLoading] = useState(false);
-  const [googleMessage, setGoogleMessage] = useState('');
-  const [googleEmail, setGoogleEmail] = useState(user?.googleEmail || '');
   const [deletionStep, setDeletionStep] = useState('idle');
   const [deletionCode, setDeletionCode] = useState('');
   const [deletionMessage, setDeletionMessage] = useState('');
@@ -118,17 +114,6 @@ export default function ProfilePage() {
     navigate('/login', { replace: true });
   };
 
-  const handleGoogleLink = async (credential) => {
-    try {
-      const response = await authService.linkGoogleAccount(credential, googleEmail);
-      setUser(response.data.data.user);
-      setGoogleMessage('Google account linked successfully.');
-    } catch (error) {
-      console.error('Google account linking failed:', error);
-      setGoogleMessage(error.response?.data?.message || 'Unable to link Google account.');
-    }
-  };
-
   const requestDeletionCode = async () => {
     if (!window.confirm('Are you sure? This permanently deletes your account, chats, messages, and profile data.')) return;
     try {
@@ -138,7 +123,7 @@ export default function ProfilePage() {
       await userService.requestAccountDeletion();
       setDeletionStep('verify');
       setDeletionMessageType('success');
-      setDeletionMessage('A 6-digit deletion code was sent to your linked Gmail address.');
+      setDeletionMessage('A 6-digit deletion code was sent to your Google account email.');
     } catch (error) {
       console.error('Account deletion code request failed:', error);
       setDeletionMessageType('error');
@@ -188,7 +173,7 @@ export default function ProfilePage() {
             <div className="flex flex-col items-center text-center">
               <Avatar user={user} size="lg" className="h-28 w-28 text-4xl" />
               <h2 className="mt-4 text-xl font-bold text-textPrimary">@{user.username}</h2>
-              <p className="mt-1 text-sm text-textSecondary">{user.mobile}</p>
+              <p className="mt-1 text-sm text-textSecondary">{user.googleEmail}</p>
               <div className="mt-6 flex w-full flex-col gap-2">
                 <label className="cursor-pointer rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-[#e7fce3]">
                   {avatarLoading ? 'Uploading...' : 'Change profile photo'}
@@ -205,10 +190,10 @@ export default function ProfilePage() {
 
           <section className="rounded-2xl border border-[#d1d7db] bg-white p-6 shadow-sm">
             <h3 className="text-lg font-bold text-textPrimary">Edit profile</h3>
-            <p className="mt-1 text-sm text-textSecondary">Your username and phone number are permanent.</p>
+            <p className="mt-1 text-sm text-textSecondary">Your username is permanent and sign-in is handled by Google.</p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <div><label className="mb-2 block text-sm font-semibold text-textPrimary">Username</label><input value={`@${user.username}`} readOnly className="w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2.5 text-textSecondary" /></div>
-              <div><label className="mb-2 block text-sm font-semibold text-textPrimary">Phone number</label><input value={user.mobile} readOnly className="w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2.5 text-textSecondary" /></div>
+              <div><label className="mb-2 block text-sm font-semibold text-textPrimary">Google account</label><input value={user.googleEmail || ''} readOnly className="w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2.5 text-textSecondary" /></div>
             </div>
             <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2"><div><label className="mb-2 block text-sm font-semibold text-textPrimary">First name</label><input {...register('firstName')} placeholder="First Name" className="w-full rounded-lg border border-gray-300 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary" />{errors.firstName && <p className="mt-1 text-sm text-danger">{errors.firstName.message}</p>}</div><div><label className="mb-2 block text-sm font-semibold text-textPrimary">Last name</label><input {...register('lastName')} placeholder="Last Name" className="w-full rounded-lg border border-gray-300 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary" />{errors.lastName && <p className="mt-1 text-sm text-danger">{errors.lastName.message}</p>}</div></div>
@@ -217,30 +202,7 @@ export default function ProfilePage() {
             </form>
             <div className="mt-8 border-t border-[#d1d7db] pt-5">
               <h3 className="text-lg font-bold text-textPrimary">Google sign-in</h3>
-              <p className="mt-1 text-sm text-textSecondary">
-                {user.googleEmail ? `Linked to ${user.googleEmail}` : 'Link a Gmail account to sign in with Google.'}
-              </p>
-              {!user.googleEmail && (
-                <>
-                  <label className="mt-4 block text-sm font-semibold text-textPrimary">
-                    Gmail address
-                    <input
-                      type="email"
-                      value={googleEmail}
-                      onChange={(event) => setGoogleEmail(event.target.value)}
-                      placeholder="yourname@gmail.com"
-                      className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-textPrimary focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                  </label>
-                  <div className="mt-4">
-                    <GoogleAuthButton
-                      onCredential={handleGoogleLink}
-                      label="Link Google account"
-                    />
-                  </div>
-                </>
-              )}
-              {googleMessage && <p className="mt-3 text-sm text-textSecondary">{googleMessage}</p>}
+              <p className="mt-1 text-sm text-textSecondary">This account is signed in with {user.googleEmail}.</p>
             </div>
             <div className="mt-8 border-t border-red-200 pt-5">
               <h3 className="text-lg font-bold text-danger">Delete account</h3>
@@ -260,7 +222,7 @@ export default function ProfilePage() {
                   </button>
                 </form>
               )}
-              {!user.googleEmail && <p className="mt-3 text-xs text-textSecondary">Link a Gmail account above before requesting a deletion code.</p>}
+              {!user.googleEmail && <p className="mt-3 text-xs text-textSecondary">Sign in with Google before requesting a deletion code.</p>}
               {deletionMessage && (
                 <p className={`mt-3 rounded-lg px-3 py-2 text-sm ${
                   deletionMessageType === 'error'

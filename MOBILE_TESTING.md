@@ -117,16 +117,16 @@ VITE_SOCKET_URL=http://192.168.1.100:5000
 
 ## 🚀 Testing Workflow
 
-### Test 1: Register on Mobile
+### Test 1: Google Sign-in and Session Restore on Mobile
 1. Phone: http://192.168.1.100:5173/
-2. Click "Register"
-3. Fill in: username, phone, password
-4. ✅ Should be logged in
+2. Click "Continue with Google" and complete sign-in
+3. ✅ First sign-in should create a profile and open the home page
+4. Refresh the page and confirm the same browser/device restores the session
 
 ### Test 2: Search on Mobile
 1. Phone: Search for a user
 2. ✅ Should show results
-3. Try searching by username or phone
+3. Try searching by username
 
 ### Test 3: 1-to-1 Chat
 1. **Mobile**: Register "alice"

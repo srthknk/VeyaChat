@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { clearPersistedToken } from '../services/authStorage.js';
+import { clearPersistedToken, persistToken } from '../services/authStorage.js';
 
 const readStoredValue = (key) => {
   try {
@@ -44,21 +44,26 @@ export const useAuthStore = create((set) => ({
   setToken: (token) => {
     if (!token) {
       writeStoredValue('token', null);
-      clearPersistedToken().catch((error) => {
+      set({ token: null });
+      return clearPersistedToken().catch((error) => {
         console.warn('Unable to clear the legacy Veya session cache:', error);
       });
     }
+
     set({ token });
+    return persistToken(token).catch((error) => {
+      console.error('Unable to persist the Veya session:', error);
+    });
   },
   setAuthReady: (authReady) => set({ authReady }),
   setLoading: (isLoading) => set({ isLoading }),
   setError: (error) => set({ error }),
   logout: () => {
     writeStoredValue('user', null);
-    clearPersistedToken().catch((error) => {
+    set({ user: null, token: null });
+    return clearPersistedToken().catch((error) => {
       console.error('Unable to clear the Veya session:', error);
     });
-    set({ user: null, token: null });
   },
 }));
 
@@ -85,7 +90,11 @@ export const useChatStore = create((set, get) => ({
     }));
   },
   removeChat: (chatId) => set((state) => ({ chats: state.chats.filter((chat) => chat._id !== chatId) })),
-  clearChatMessages: () => set({ messages: [] }),
+  clearChatMessages: (chatId) => set((state) => ({
+    messages: chatId
+      ? state.messages.filter((message) => String(message.chatId?._id || message.chatId) !== String(chatId))
+      : [],
+  })),
   setCurrentChat: (chat) => set({ currentChat: chat }),
   setMessages: (messages) => set({ messages }),
   setMessagesPagination: (pagination) => set({ messagesPagination: pagination }),
@@ -163,12 +172,18 @@ export const useChatStore = create((set, get) => ({
 
 export const useUserStore = create((set) => ({
   onlineUsers: new Set(),
+  onlineUsersLoaded: false,
   userLastSeen: {}, // { userId: lastSeenDate }
+
+  setOnlineUsers: (userIds) => set({
+    onlineUsers: new Set((userIds || []).map(String)),
+    onlineUsersLoaded: true,
+  }),
 
   addOnlineUser: (userId) => {
     set((state) => {
       const newSet = new Set(state.onlineUsers);
-      newSet.add(userId);
+      newSet.add(String(userId));
       return { onlineUsers: newSet };
     });
   },
@@ -176,7 +191,7 @@ export const useUserStore = create((set) => ({
   removeOnlineUser: (userId) => {
     set((state) => {
       const newSet = new Set(state.onlineUsers);
-      newSet.delete(userId);
+      newSet.delete(String(userId));
       return { onlineUsers: newSet };
     });
   },

@@ -13,13 +13,13 @@ const sections = [
   },
   {
     icon: faShieldHalved,
-    title: 'Secure account access',
-    text: 'Passwords are stored as one-way hashes. Sessions use signed authentication tokens, and Google sign-in is accepted only after the identity token is verified by the backend.',
+    title: 'Google-only account access',
+    text: 'Google identity tokens are verified by the backend before sign-in. New accounts are created automatically, and signed sessions are retained on each device until logout or expiration.',
   },
   {
     icon: faUserShield,
     title: 'What your profile contains',
-    text: 'Your account may contain your username, name, phone number, optional bio, profile image, and linked Google account details. Your Gmail address is not editable after it is linked.',
+    text: 'Your account contains your Google email, an automatically generated username, name, optional bio, profile image, and optional phone number.',
   },
   {
     icon: faTrashCan,

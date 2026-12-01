@@ -51,17 +51,43 @@ export class MessageRepository {
   }
 
   static async markAsDelivered(messageId) {
-    return await Message.findByIdAndUpdate(messageId, { delivered: true }, { new: true });
+    const message = await Message.findByIdAndUpdate(messageId, { delivered: true }, { new: true });
+    if (message) {
+      await Chat.updateOne(
+        {
+          _id: message.chatId,
+          lastMessageSenderId: message.senderId,
+          lastMessageTime: message.createdAt,
+        },
+        { $set: { lastMessageDelivered: true } }
+      );
+    }
+    return message;
   }
 
   static async markAsSeen(messageId) {
-    return await Message.findByIdAndUpdate(messageId, { seen: true }, { new: true });
+    const message = await Message.findByIdAndUpdate(
+      messageId,
+      { $set: { seen: true, delivered: true } },
+      { new: true }
+    );
+    if (message) {
+      await Chat.updateOne(
+        {
+          _id: message.chatId,
+          lastMessageSenderId: message.senderId,
+          lastMessageTime: message.createdAt,
+        },
+        { $set: { lastMessageDelivered: true, lastMessageSeen: true } }
+      );
+    }
+    return message;
   }
 
   static async markChatMessagesSeen(chatId, receiverId) {
     return await Message.updateMany(
       { chatId, receiverId, seen: { $ne: true } },
-      { seen: true },
+      { $set: { seen: true, delivered: true } },
       { new: true }
     );
   }
@@ -74,6 +100,7 @@ export class MessageRepository {
         lastMessageTime,
         lastMessageSenderId: senderId,
         lastMessageSeen: false,
+        lastMessageDelivered: false,
         lastMessageType: messageType,
         $inc: { [`unreadCounts.${receiverId}`]: 1 },
       },
@@ -88,7 +115,7 @@ export class MessageRepository {
     });
     await Chat.updateOne(
       { ...chatFilter, lastMessageSenderId: { $nin: [null, receiverId] } },
-      { $set: { lastMessageSeen: true } }
+      { $set: { lastMessageDelivered: true, lastMessageSeen: true } }
     );
     return unreadResult;
   }

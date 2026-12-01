@@ -7,7 +7,7 @@ import MessageInput from '../components/MessageInput.jsx';
 import ChatItem from '../components/ChatItem.jsx';
 import { chatService, messageService } from '../services/index.js';
 import { getSocket } from '../services/socket.js';
-import { useChatStore } from '../store/index.js';
+import { useChatStore, useUserStore } from '../store/index.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { formatRelativeTime } from '../utils/helpers.js';
 import Avatar from '../components/Avatar.jsx';
@@ -18,6 +18,9 @@ export default function ChatPage() {
   const { chatId } = useParams();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
+  const onlineUsers = useUserStore((state) => state.onlineUsers);
+  const onlineUsersLoaded = useUserStore((state) => state.onlineUsersLoaded);
+  const userLastSeen = useUserStore((state) => state.userLastSeen);
   const { messages: storeMessages, drafts, typingUsers, chats, addMessage: addStoreMessage, updateMessage, deleteMessage, upsertChat, setChats } = useChatStore();
   const [chat, setChat] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -28,6 +31,10 @@ export default function ChatPage() {
   // Get draft text for current chat
   const otherUser = chat?.participants.find((p) => p._id !== currentUser?._id);
   const otherDisplayName = [otherUser?.firstName, otherUser?.lastName].filter(Boolean).join(' ') || otherUser?.username;
+  const isOtherUserOnline = onlineUsersLoaded
+    ? onlineUsers.has(String(otherUser?._id))
+    : otherUser?.isOnline;
+  const otherLastSeen = userLastSeen[otherUser?._id] || otherUser?.lastSeen;
   const draftText = otherUser ? (drafts[chatId]?.[otherUser._id] || '') : '';
   const isTyping = !!draftText || !!typingUsers[chatId]?.[otherUser?._id];
   const chatMessages = storeMessages.filter((message) => String(message.chatId?._id || message.chatId) === String(chatId));
@@ -192,6 +199,7 @@ export default function ChatPage() {
       lastMessageTime: null,
       lastMessageSenderId: null,
       lastMessageSeen: false,
+      lastMessageDelivered: false,
       unreadCounts: {},
     });
     setChatMenuOpen(false);
@@ -201,6 +209,7 @@ export default function ChatPage() {
       lastMessageTime: null,
       lastMessageSenderId: null,
       lastMessageSeen: false,
+      lastMessageDelivered: false,
       unreadCounts: {},
     }));
   };
@@ -244,7 +253,12 @@ export default function ChatPage() {
                 <span className="min-w-0">
                   <h2 className="truncate text-base font-semibold text-textPrimary sm:text-lg">{otherDisplayName}</h2>
                   <p className="truncate text-xs text-textSecondary sm:text-sm">
-                    {otherUser?.isOnline ? <span className="text-secondary">● Online</span> : <span>Last seen {formatRelativeTime(otherUser?.lastSeen)}</span>}
+                    {isOtherUserOnline ? (
+                      <span className="inline-flex items-center gap-1.5 text-secondary">
+                        <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden="true" />
+                        Online
+                      </span>
+                    ) : <span>Last seen {formatRelativeTime(otherLastSeen)}</span>}
                   </p>
                 </span>
               </button>

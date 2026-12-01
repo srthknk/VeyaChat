@@ -16,10 +16,6 @@ export class UserService {
     return users;
   }
 
-  static async isUsernameAvailable(username) {
-    return UserRepository.isUsernameAvailable(username);
-  }
-
   static async updateProfile(userId, updateData) {
     const profileUpdates = Object.fromEntries(
       Object.entries(updateData).filter(([, value]) => value !== undefined)
@@ -57,14 +53,10 @@ export class UserService {
     return UserRepository.hasRecentLocation(userId);
   }
 
-  static async updateOnlineStatus(userId, isOnline, socketId = null) {
-    return await UserRepository.updateOnlineStatus(userId, isOnline, socketId);
+  static async updateOnlineStatus(userId, isOnline) {
+    return await UserRepository.updateOnlineStatus(userId, isOnline);
   }
 
-  static async getOnlineUserIds() {
-    const users = await UserRepository.findOnlineUserIds();
-    return users.map((user) => user._id.toString());
-  }
 }
 
 export default UserService;

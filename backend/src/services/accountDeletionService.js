@@ -49,7 +49,7 @@ export class AccountDeletionService {
   static async sendOtp(userId) {
     const user = await User.findById(userId).select('googleEmail');
     if (!user?.googleEmail) {
-      const error = new Error('Link a Gmail account before deleting your account');
+      const error = new Error('Sign in with Google before deleting your account');
       error.statusCode = 400;
       throw error;
     }
