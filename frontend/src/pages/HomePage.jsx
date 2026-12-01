@@ -66,9 +66,12 @@ export default function HomePage() {
             <p className="mt-4 max-w-md text-sm leading-6 text-textSecondary sm:text-base">
               Send and receive messages privately, simply, and securely. Choose a chat from the list or search for someone new.
             </p>
-            <div className="mt-7 flex items-center gap-2 text-xs text-textSecondary">
-              <span aria-hidden="true">🔒</span>
-              <span>Your personal messages are end-to-end encrypted</span>
+            <div className="mt-7 flex flex-col items-center gap-1 text-xs text-textSecondary">
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true">🔒</span>
+                <span>Your personal messages are end-to-end encrypted</span>
+              </div>
+              <span className="text-[11px]">v3.1</span>
             </div>
           </div>
         </main>
